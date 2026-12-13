@@ -125,6 +125,15 @@ const COL={D:'#2563eb',S2:'#16a34a',SH:'#ea7a14',U:'#a8a29e'}, NAME={D:'Danyal',
 const SCOL={grey:'#9ca3af',amber:'#f59e0b',blue:'#2563eb',green:'#16a34a',red:'#dc2626'};
 const SNAME={grey:'Not yet visited',amber:'Visited, follow-up required',blue:'Display installed, not yet purchasing',green:'Purchased recently',red:'Previously purchasing, now inactive'};
 const BR={f:'Sleek Flooring',w:'Sleek Walls',d:'Surface Depot'}, BS={f:'SF',w:'SW',d:'SD'};
+const VT=['Initial prospect visit','Prospect follow-up','Existing customer visit'];
+const VOUT={'Initial prospect visit':['Interested','Samples or brochures provided','Small display rack agreed','Premium display stand agreed','Follow-up required','Decision-maker unavailable','Not interested','Retailer closed or no longer trading'],
+ 'Prospect follow-up':['Interested','Samples or brochures provided','Small display rack agreed','Premium display stand agreed','First order expected','Order opportunity identified','Follow-up required','Decision-maker unavailable','Not interested'],
+ 'Existing customer visit':['Stock and display checked','Repeat order expected','Order opportunity identified','Small display rack agreed','Premium display stand agreed','Display issue to resolve','Customer issue raised','Follow-up required']};
+const VHINT={'Initial prospect visit':'Who you met, what they sell now, interest in our ranges, materials left, next step.',
+ 'Prospect follow-up':'What has changed since the last visit, samples feedback, display or first-order position, next step.',
+ 'Existing customer visit':'Stock and display condition, sales feedback, reorder needs, any issues, next step.'};
+function suggestType(k,exceptCid){ const o=byK[k]||{}; if((o.f&1)||o.pb===1||o.pb===2||o.lo) return VT[2];
+  return (o.lv||(o.f&4)||visitsOf(k).some(v=>v['Client ID']!==exceptCid&&v['Report status']!=='test'))?VT[1]:VT[0]; }
 const OUTCOMES=['Interested','Not interested','Decision-maker unavailable','Follow-up required','Samples or brochures provided','Small display rack agreed','Premium display stand agreed','Existing retailer follow-up','Order opportunity identified','Retailer closed or no longer trading'];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id), nf=x=>Number(x||0).toLocaleString('en-GB');
@@ -194,9 +203,9 @@ function initMap(){
     if(ka!==kb&&(ka!=='U'||kb!=='U')&&kb!=='X') L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#111',weight:2.4,opacity:.75}).addTo(lines);
     else if(b) L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#44403c',weight:.7,opacity:.45}).addTo(dl); });
   map.on('zoomend',()=>{ if(map.getZoom()>=10) dl.addTo(map); else dl.remove(); });
-  cl=L.markerClusterGroup({maxClusterRadius:48,disableClusteringAtZoom:15,spiderfyOnMaxZoom:true,showCoverageOnHover:false,chunkedLoading:true});
+  cl=L.markerClusterGroup({maxClusterRadius:48,disableClusteringAtZoom:15,spiderfyOnMaxZoom:false,zoomToBoundsOnClick:false,showCoverageOnHover:false,chunkedLoading:true});
+  cl.on('clusterclick',e=>showCluster(e.layer.getAllChildMarkers().map(m=>m.options.k),e.layer.getBounds()));
   map.addLayer(cl); drawMarkers();
-  map.on('click',e=>{ const d=districtAt(e.latlng); if(d) showArea(d); });
   if(ME.rdc&&!ME.admin){ const bb=L.latLngBounds([]); Object.keys(polys).filter(d=>bucket(d)===ME.rdc).forEach(d=>bb.extend(polys[d].getBounds())); if(bb.isValid()) map.fitBounds(bb,{padding:[10,10]}); }
 }
 function inRing(y,x,r){ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const yi=r[i][0],xi=r[i][1],yj=r[j][0],xj=r[j][1]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; }
@@ -222,7 +231,7 @@ function pass(o){ const f=o.f,b=o.b;
 function icon(o){ const st=status(o), sd=!isRet(o), ring=(o.f&2)&&st!=='blue', od=overdue(o.k), fu=!od&&openFollow(o.k).length>0, mn=missingNotes(o.k);
   return L.divIcon({className:'rdi',html:'<span class="rd'+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
 function drawMarkers(){ cl.clearLayers(); const ms=[];
-  D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false}); m.on('click',()=>openRetailer(o)); ms.push(m); });
+  D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false,k:o.k}); m.on('click',e=>{ L.DomEvent.stop(e); openRetailer(o); }); ms.push(m); });
   cl.addLayers(ms); }
 /* ---------- panel ---------- */
 function panel(h){ $('pbody').innerHTML='<div class="row" style="justify-content:flex-end"><button class="btn closep" onclick="closePanel()">Close</button></div>'+h; $('panel').classList.add('open'); $('panel').scrollTop=0; }
@@ -233,6 +242,10 @@ function vstat(v){ if(v._local) return '<span class="vs local">Saved on this pho
   if(v['Report status']==='notes_outstanding') return '<span class="vs notes">Visit recorded – notes outstanding</span>';
   const s=v['Odoo sync']; if(s==='synced') return '<span class="vs ok">'+(/manually/.test(v['Sync detail']||'')?'Entered in Odoo by Hibba':'Successfully updated in Odoo')+'</span>'; if(s==='failed') return '<span class="vs fail">Synchronisation failed – action required</span>';
   return '<span class="vs await">Report completed · saved – awaiting Odoo synchronisation</span>'; }
+let CLB=null;
+function showCluster(ks,b){ CUR=null; CLB=b; const os=ks.map(k=>byK[k]).filter(Boolean).sort((a,b)=>a.n.localeCompare(b.n));
+  panel('<h2><span>'+nf(os.length)+' retailers here</span></h2><div class="row"><button class="btn" onclick="map.fitBounds(CLB,{padding:[30,30]});closePanel()">Zoom in to these</button></div><div class="list">'+
+    os.slice(0,400).map(o=>'<button onclick="openRetailer(byK[\''+o.k+'\'])"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+esc(o.t||'')+' · '+esc(NAME[o.own]||'')+'</span></button>').join('')+'</div>'+(os.length>400?'<div class="hint">First 400 shown: zoom in to see the rest.</div>':'')); }
 function showArea(d){ CUR=null; const t=D.d2t[d]||d, os=D.outlets.filter(o=>o.d===d).sort((a,b)=>(b.f&7)-(a.f&7)||a.n.localeCompare(b.n)), k=bucket(d);
   const nol=os.filter(o=>o.la==null).length;
   panel('<h2><span>'+esc(t)+' · '+esc(d)+'</span>'+pill(k)+'</h2><div class="hint">'+nf(os.length)+' retailers'+(nol?' · '+nol+' without map coordinates (listed here)':'')+'</div><div class="list">'+
@@ -262,7 +275,7 @@ function openRetailer(o){ if(!o) return; CUR=o.k; const st=status(o), x=o.x, ful
   const fu=vs.filter(v=>v['Follow-up date']&&v['Report status']==='completed')[0];
   h+='<dt>Next follow-up</dt><dd>'+(fu?fd(fu['Follow-up date'])+' · '+esc(fu['Next action']||''):'None set')+'</dd>'+
    '<dt>Last visit</dt><dd>'+lastVisit(o,vs)+'</dd></dl>'+(full?'<div id="pdx" class="hint">Loading Odoo history…</div>':'')+'<div class="hint">Odoo data as of '+ft(D.asof)+' (daily refresh).</div>';
-  h+='<h3>Visits on this platform</h3>'+(vs.length?'<div class="list">'+vs.map(v=>'<div><b>'+ft(v['Visit at'])+'</b> · '+esc(NAME[v['RDC']]||'')+'<br>'+vstat(v)+(v['Outcome']?'<br>'+esc(v['Outcome']):'')+(v['Notes']?'<br><span class="hint">'+esc(String(v['Notes']).slice(0,240))+'</span>':'')+(v['Admin supplement']?'<br><span class="hint"><i>Admin: '+esc(v['Admin supplement'])+'</i></span>':'')+(v['Visit ID']?'<br><button class="btn" style="margin-top:4px" onclick="visitDlg(\''+esc(v['Visit ID'])+'\')">Details</button>':'')+'</div>').join('')+'</div>':'<div class="hint">No visits recorded here yet.</div>');
+  h+='<h3>Visits on this platform</h3>'+(vs.length?'<div class="list">'+vs.map(v=>'<div><b>'+ft(v['Visit at'])+'</b> · '+esc(NAME[v['RDC']]||'')+(v['Visit type']?' · '+esc(v['Visit type']):'')+'<br>'+vstat(v)+(v['Outcome']?'<br>'+esc(v['Outcome']):'')+(v['Notes']?'<br><span class="hint">'+esc(String(v['Notes']).slice(0,240))+'</span>':'')+(v['Admin supplement']?'<br><span class="hint"><i>Admin: '+esc(v['Admin supplement'])+'</i></span>':'')+(v['Visit ID']?'<br><button class="btn" style="margin-top:4px" onclick="visitDlg(\''+esc(v['Visit ID'])+'\')">Details</button>':'')+'</div>').join('')+'</div>':'<div class="hint">No visits recorded here yet.</div>');
   panel(h); if(full) loadDetail(o); }
 function lastVisit(o,vs){ const p=vs.length?String(vs[0]['Visit at']).slice(0,10):''; const d=[o.lv||'',p].sort().pop();
   return d?fd(d)+(d===p?' (this platform)':' (Odoo)'):'<span class="na">No visit recorded in Odoo or on this platform</span>'; }
@@ -300,10 +313,11 @@ function recordVisit(k){ const o=byK[k]; let rdc=ME.rdc;
   const cid=uuid(); queue('recordVisit',{k,clientId:cid,at:new Date().toISOString(),rdc});
   setTimeout(()=>openReport('',cid),150); }
 function openReport(id,cid){ const v=allVisits().find(x=>(id&&x['Visit ID']===id)||(cid&&x['Client ID']===cid))||{}; const o=byK[v['Retailer key']]||{};
-  const pi=String(v['Product interest']||'');
+  const pi=String(v['Product interest']||''), vtype=v['Visit type']||suggestType(v['Retailer key'],v['Client ID']);
   $('dlgBody').innerHTML='<h2>Visit report</h2><div class="hint">'+esc(o.n||'')+' · visited '+ft(v['Visit at'])+'</div>'+
+   '<label class="f">Visit type <span class="hint">(suggested from history; change if needed)</span></label><select class="i" id="rType">'+VT.map(x=>'<option'+(x===vtype?' selected':'')+'>'+x+'</option>').join('')+'</select>'+
    '<label class="f">Person spoken to</label><input class="i" id="rContact" value="'+esc(v['Contact']||'')+'">'+
-   '<label class="f">Outcome</label><select class="i" id="rOutcome"><option value="">Choose…</option>'+OUTCOMES.map(x=>'<option'+(v['Outcome']===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'+
+   '<label class="f">Outcome</label><select class="i" id="rOutcome"></select>'+
    '<label class="f">Notes</label><textarea class="i" id="rNotes" placeholder="Type, or tap the microphone on your keyboard to dictate">'+esc(v['Notes']||'')+'</textarea>'+
    '<label class="f">Product interest</label><div class="chk">'+['Sleek Flooring','Sleek Walls','Surface Depot'].map(x=>'<label><input type="checkbox" value="'+x+'"'+(pi.indexOf(x)>=0?' checked':'')+'> '+x+'</label>').join('')+'</div>'+
    '<label class="f">Display interest</label><select class="i" id="rDisp">'+['','Interested','Small display rack agreed','Premium display stand agreed','Not interested'].map(x=>'<option'+(v['Display interest']===x?' selected':'')+' value="'+x+'">'+(x||'None discussed')+'</option>').join('')+'</select>'+
@@ -313,7 +327,10 @@ function openReport(id,cid){ const v=allVisits().find(x=>(id&&x['Visit ID']===id
    '<div class="row" style="margin-top:12px"><button class="btn pri" id="rSave" style="flex:1;padding:12px">Save report</button><button class="btn" onclick="$(\'dlg\').close()">Later</button></div>'+
    '<div class="hint" style="margin-top:6px">Reports must be completed by the end of the working day.</div>';
   $('dlg').showModal();
-  $('rSave').onclick=()=>{ const p={id:v['Visit ID']||'',clientId:v['Client ID']||cid,contact:$('rContact').value.trim(),outcome:$('rOutcome').value,notes:$('rNotes').value.trim(),products:[...$('dlgBody').querySelectorAll('.chk input:checked')].map(x=>x.value),display:$('rDisp').value,next:$('rNext').value.trim(),follow:$('rFollow').value};
+  const fillOut=()=>{ const t=$('rType').value, cur=$('rOutcome').value||v['Outcome']||'', ls=VOUT[t].concat(cur&&VOUT[t].indexOf(cur)<0?[cur]:[]);
+    $('rOutcome').innerHTML='<option value="">Choose…</option>'+ls.map(x=>'<option'+(x===cur?' selected':'')+'>'+esc(x)+'</option>').join(''); $('rNotes').placeholder=VHINT[t]+' Type, or tap the keyboard microphone to dictate.'; };
+  $('rType').onchange=fillOut; fillOut();
+  $('rSave').onclick=()=>{ const p={vtype:$('rType').value,id:v['Visit ID']||'',clientId:v['Client ID']||cid,contact:$('rContact').value.trim(),outcome:$('rOutcome').value,notes:$('rNotes').value.trim(),products:[...$('dlgBody').querySelectorAll('.chk input:checked')].map(x=>x.value),display:$('rDisp').value,next:$('rNext').value.trim(),follow:$('rFollow').value};
     if(!p.outcome){ toast('Choose an outcome'); return; } if(!p.notes){ toast('Add your notes'); return; }
     $('dlg').close(); queue('saveReport',p); }; }
 function visitDlg(id){ const v=ST.visits.find(x=>x['Visit ID']===id); if(!v) return; const o=byK[v['Retailer key']]||{}; const cs=ST.clarifications.filter(c=>c['Visit ID']===id);
@@ -385,8 +402,9 @@ function renderAdmin(){ const inR=v=>{const d=String(v['Visit at']).slice(0,10);
     const first={}; ST.visits.slice().sort((x,y)=>String(x['Visit at']).localeCompare(String(y['Visit at']))).forEach(v=>{ if(!first[v['Retailer key']]) first[v['Retailer key']]=v['Visit ID']; });
     const nw=a.filter(v=>first[v['Retailer key']]===v['Visit ID']&&!(byK[v['Retailer key']]||{}).lv).length;
     const fu=a.filter(v=>v['Follow-up date']&&v['Report status']==='completed'&&!laterVisit(v));
-    return [a.length,uniq,nw,a.length-nw,a.filter(v=>v['Report status']==='completed').length,a.filter(v=>v['Report status']==='notes_outstanding').length,a.filter(v=>/agreed|Interested/.test(v['Display interest']||'')).length,a.filter(v=>v['Outcome']==='Order opportunity identified').length,fu.length,fu.filter(v=>String(v['Follow-up date']).slice(0,10)<t).length,a.filter(v=>v['Odoo sync']==='synced').length,a.filter(v=>v['Report status']==='completed'&&v['Odoo sync']==='awaiting').length,a.filter(v=>v['Odoo sync']==='failed').length]; };
-  const H=['Visits','Unique retailers','New retailer visits','Repeat visits','Reports completed','Missing notes','Display interest/commitments','Order opportunities','Follow-ups outstanding','Overdue follow-ups','Updated in Odoo','Awaiting sync','Failed sync'];
+    const ty=x=>a.filter(v=>v['Visit type']===x).length;
+    return [a.length,ty(VT[0]),ty(VT[1]),ty(VT[2]),a.filter(v=>!v['Visit type']).length,uniq,a.filter(v=>v['Report status']==='completed').length,a.filter(v=>v['Report status']==='notes_outstanding').length,a.filter(v=>/agreed|Interested/.test(v['Display interest']||'')).length,a.filter(v=>v['Outcome']==='Order opportunity identified').length,fu.length,fu.filter(v=>String(v['Follow-up date']).slice(0,10)<t).length,a.filter(v=>v['Odoo sync']==='synced').length,a.filter(v=>v['Report status']==='completed'&&v['Odoo sync']==='awaiting').length,a.filter(v=>v['Odoo sync']==='failed').length]; };
+  const H=['Visits','· Initial prospect visits','· Prospect follow-ups','· Existing customer visits','· Type not recorded (older or notes outstanding)','Unique retailers','First visit to retailer','Repeat visits','Reports completed','Missing notes','Display interest/commitments','Order opportunities','Follow-ups outstanding','Overdue follow-ups','Updated in Odoo','Awaiting sync','Failed sync'];
   const ks=['D','S2','SH'];
   const outc={}; vs.forEach(v=>{ if(v['Outcome']) outc[v['Outcome']]=(outc[v['Outcome']]||0)+1; });
   const miss=ST.visits.filter(v=>v['Report status']==='notes_outstanding'), fail=ST.visits.filter(v=>v['Odoo sync']==='failed');
@@ -400,17 +418,28 @@ function renderAdmin(){ const inR=v=>{const d=String(v['Visit at']).slice(0,10);
    (od.length?'<h3>Overdue follow-ups</h3><table>'+od.map(v=>'<tr onclick="goRetailer(\''+esc(v['Retailer key'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+fd(v['Follow-up date'])+'</td><td>'+esc(v['Next action']||'')+'</td></tr>').join('')+'</table>':'')+
    '<div class="hint" style="margin-top:6px">This shows visits that were recorded. It cannot detect a physical visit that was never recorded.</div></div>'+
    '<div class="box"><h3>Activity</h3><div class="row"><label class="hint">From <input type="date" class="btn" id="aFrom" value="'+AF.from+'"></label><label class="hint">To <input type="date" class="btn" id="aTo" value="'+AF.to+'"></label>'+
-   '<button class="btn" onclick="AF.from=today();AF.to=today();renderAdmin()">Today</button><button class="btn" onclick="AF.from=addDays(-((new Date().getDay()+6)%7));AF.to=today();renderAdmin()">This week</button>'+
+   '<button class="btn" onclick="AF.from=today();AF.to=today();renderAdmin()">Today</button><button class="btn" onclick="AF.from=addDays(-((new Date().getDay()+6)%7));AF.to=today();renderAdmin()">This week</button><button class="btn" onclick="AF.from=today().slice(0,8)+\'01\';AF.to=today();renderAdmin()">This month</button>'+
    '<select class="btn" id="aRdc">'+[['ALL','All RDCs'],['D','Danyal'],['S2','Surinder'],['SH','Sharron']].map(([v,t])=>'<option value="'+v+'"'+(AF.rdc===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
    '<select class="btn" id="aSt">'+[['all','Any status'],['notes','Notes outstanding'],['done','Completed'],['await','Awaiting Odoo'],['synced','Updated in Odoo'],['failed','Failed sync']].map(([v,t])=>'<option value="'+v+'"'+(AF.st===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
    '<input class="btn" id="aQ" placeholder="Retailer" value="'+esc(AF.q)+'"></div>'+
    '<div style="overflow:auto"><table><tr><th></th>'+ks.map(k=>'<th>'+NAME[k]+'</th>').join('')+'<th>Total</th></tr>'+H.map((h,i)=>'<tr><td>'+h+'</td>'+ks.map(k=>'<td>'+row(k)[i]+'</td>').join('')+'<td><b>'+row('ALL')[i]+'</b></td></tr>').join('')+'</table></div>'+
-   '<h3>Outcomes</h3>'+(Object.keys(outc).length?Object.entries(outc).map(([k,n])=>esc(k)+': <b>'+n+'</b>').join(' · '):'<span class="hint">None in this period</span>')+
+   repOdoo(ks)+'<h3>Outcomes</h3>'+(Object.keys(outc).length?Object.entries(outc).map(([k,n])=>esc(k)+': <b>'+n+'</b>').join(' · '):'<span class="hint">None in this period</span>')+
    '<h3>Visits</h3><div style="overflow:auto"><table><tr><th>Retailer</th><th>RDC</th><th>Visit</th><th>Status</th></tr>'+vs.slice().sort((a,b)=>String(b['Visit at']).localeCompare(String(a['Visit at']))).map(vrow).join('')+'</table></div></div>'+
    (ME.role==='management'?'<div class="box"><h3>Settings</h3><label class="hint">Inactivity threshold (days) <input type="number" class="btn" id="inDays" value="'+D.config.INACTIVE_DAYS+'" min="14" max="730" style="width:90px"></label> <button class="btn" onclick="act(\'setConfig\',{key:\'INACTIVE_DAYS\',value:$(\'inDays\').value},\'Saved: takes effect on next load\')">Save</button><div class="hint">Odoo write-back: '+esc(D.config.WRITEBACK)+'</div></div>':'')+
    '<div class="box"><h3>Audit history (latest)</h3><div style="overflow:auto;max-height:300px"><table><tr><th>When</th><th>Visit</th><th>By</th><th>Action</th><th>Change</th></tr>'+(ST.audit||[]).slice().reverse().slice(0,150).map(a=>'<tr><td>'+ft(a['At'])+'</td><td>'+esc(a['Visit ID'])+'</td><td>'+esc(a['By'])+'</td><td>'+esc(a['Action'])+'</td><td>'+esc(a['Field'])+(a['Old value']?': '+esc(a['Old value'])+' → ':' ')+esc(a['New value'])+(a['Reason']?' ('+esc(a['Reason'])+')':'')+'</td></tr>').join('')+'</table></div></div>';
   ['aFrom','aTo','aRdc','aSt'].forEach(id=>$(id).onchange=()=>{ AF.from=$('aFrom').value; AF.to=$('aTo').value; AF.rdc=$('aRdc').value; AF.st=$('aSt').value; renderAdmin(); });
   $('aQ').onchange=()=>{ AF.q=$('aQ').value; renderAdmin(); }; }
+function repOdoo(ks){ const R=D.rep; if(!R) return '';
+  const inP=d=>d&&d>=AF.from&&d<=AF.to, sel=k=>x=>k==='ALL'||x===k;
+  const col=k=>{ const os=R.orders.filter(o=>inP(o[0])&&sel(k)(o[2])), ds=R.disp.filter(x=>sel(k)(x[6]));
+    const nr=new Set(os.filter(o=>o[5]).map(o=>o[1])), rr=new Set(os.filter(o=>!o[5]&&!nr.has(o[1])).map(o=>o[1]));
+    const rack=ds.filter(x=>/Compact/.test(x[0])&&(inP(x[4])||(!x[4]&&inP(x[3])))).length;
+    return [rack,ds.filter(x=>/Premium/.test(x[0])&&inP(x[2])).length,ds.filter(x=>/Premium/.test(x[0])&&inP(x[4])).length,nr.size,rr.size,
+      nf2(os.reduce((s,o)=>s+o[4],0))+' m²','£'+nf2(os.reduce((s,o)=>s+o[3],0))]; };
+  const H=['Racks placed (compact stands delivered/installed)','Premium stands agreed','Premium stands installed','New ordering retailers (first order)','Repeat ordering retailers','Sales volume (flooring/panels)','Sales value ex VAT'];
+  const cs=ks.map(col), tot=col('ALL');
+  return '<h3>Results from Odoo (same dates)</h3><div style="overflow:auto"><table><tr><th></th>'+ks.map(k=>'<th>'+NAME[k]+'</th>').join('')+'<th>Team total</th></tr>'+H.map((h,i)=>'<tr><td>'+h+'</td>'+cs.map(c=>'<td>'+c[i]+'</td>').join('')+'<td><b>'+tot[i]+'</b></td></tr>').join('')+'</table></div>'+
+   '<div class="hint">Orders, displays and installations come only from Odoo (confirmed sales orders and display records), each counted once, credited to the retailer\'s assigned RDC; the team total also includes unallocated and protected accounts. Odoo data as of '+ft(D.asof)+'.</div>'; }
 /* ---------- misc ---------- */
 function showView(v){ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(v==='vMap') setTimeout(()=>map.invalidateSize(),50); }
 function bind(){ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.v)); $('q').oninput=e=>search(e.target.value); $('fbtn').onclick=filters; $('qretry').onclick=flush;
