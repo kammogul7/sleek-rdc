@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://script.google.com https://script.googleusercontent.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
+<title>Sleek RDC Field Platform</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+<style>
+:root{--D:#2563eb;--S2:#16a34a;--SH:#ea7a14;--U:#a8a29e;--ink:#1c1917;--mut:#78716c;--line:#e7e5e4;--bg:#f7f6f3}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{height:50px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#fff;border-bottom:1px solid var(--line)}
+header b{font-size:15px;white-space:nowrap}
+.tabs{display:flex;gap:4px;margin-left:auto}.tabs button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.who{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+main{height:calc(100% - 50px);position:relative}
+section{position:absolute;inset:0;display:none}section.on{display:block}
+#vMap{display:none}#vMap.on{display:grid;grid-template-columns:minmax(0,1fr) 400px}
+#map{height:100%}
+#panel{overflow:auto;background:#fff;border-left:1px solid var(--line);padding:12px}
+.mapbar{position:absolute;z-index:600;top:10px;left:56px;right:416px;display:flex;gap:6px}
+.mapbar input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.mapbar button{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#qres{position:absolute;z-index:650;top:52px;left:56px;right:416px;max-height:50vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;display:none}
+#qres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1efec;background:#fff;padding:9px 11px;font:inherit}
+.legend{position:absolute;z-index:600;left:10px;bottom:22px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:12px}
+.legend summary{font-weight:700;cursor:pointer}.li{display:flex;align-items:center;gap:6px;margin-top:3px}
+.rd{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #1f2937;box-sizing:border-box}
+.rd.sd{width:10px;height:10px;border-width:1.5px}
+.rd.ring{box-shadow:0 0 0 2px #fff,0 0 0 4px #2563eb}
+.rd.od::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#dc2626;border:1px solid #fff;margin:-5px 0 0 8px}
+.mn{position:absolute;left:-9px;top:-9px;width:12px;height:12px;border-radius:3px;background:#111;color:#fff;font:700 9px/12px sans-serif;text-align:center;font-style:normal}
+.rd.fu::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#7c3aed;border:1px solid #fff;margin:-5px 0 0 8px}
+.leaflet-div-icon.rdi{background:none;border:0}
+.box{border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:10px;background:#fff}
+h2{font-size:16px;margin:0 0 6px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}h3{font-size:14px;margin:10px 0 6px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}
+.hint{color:var(--mut);font-size:12.5px}.na{color:#9a3412;font-style:italic}
+dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:5px 8px;margin:6px 0}dt{color:var(--mut)}dd{margin:0}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.acts a,.acts span{display:block;text-align:center;padding:9px 4px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);font-weight:600;font-size:13px}
+.acts span{color:#bbb}
+.big{display:block;width:100%;padding:13px;border:0;border-radius:12px;background:#111827;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer;margin:8px 0}
+.btn{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:#111827;color:#fff;border-color:#111827}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+label.f{display:block;margin:9px 0 3px;font-weight:600;font-size:13px}
+input.i,select.i,textarea.i{width:100%;padding:10px;border:1px solid #d6d3d1;border-radius:10px;font:inherit;font-size:16px;background:#fff}
+textarea.i{min-height:120px}
+.chk{display:flex;gap:12px;flex-wrap:wrap}.chk label{display:flex;gap:5px;align-items:center;font-size:15px}
+.vs{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;display:inline-block}
+.vs.notes{background:#fef3c7;color:#92400e}.vs.await{background:#e0f2fe;color:#075985}.vs.ok{background:#dcfce7;color:#166534}.vs.fail{background:#fee2e2;color:#991b1b}.vs.local{background:#ede9fe;color:#5b21b6}
+.list>div,.list>button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1efec;background:#fff;padding:9px 4px;font:inherit}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}
+.kpis div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px;text-align:center}.kpis b{display:block;font-size:22px}.kpis span{font-size:12px;color:var(--mut)}
+.wrap{max-width:1100px;margin:0 auto;padding:12px;overflow:auto;height:100%}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:12px;color:var(--mut)}
+.flt{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.flt select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;z-index:2000;display:none;max-width:92vw;text-align:center;font-weight:600}
+#veil{position:fixed;inset:0;background:#fff;z-index:3000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:20px;text-align:center}
+dialog{border:0;border-radius:14px;max-width:min(560px,94vw);width:100%;padding:0}dialog .in{padding:14px;max-height:85vh;overflow:auto}
+.qbar{background:#ede9fe;color:#4c1d95;padding:6px 10px;font-size:12.5px;display:none;align-items:center;gap:8px}
+@media(max-width:820px){
+  #vMap.on{display:block}
+  #map{position:absolute;inset:0}
+  #panel{position:absolute;left:0;right:0;bottom:0;max-height:62vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.12);z-index:700;display:none;padding-top:6px}
+  #panel.open{display:block}
+  .grab{width:44px;height:5px;border-radius:3px;background:#d6d3d1;margin:0 auto 8px}
+  .mapbar{right:10px;left:52px;top:10px}#qres{right:10px;left:10px;top:56px}
+  .legend{bottom:12px;max-width:62vw}
+  .who{display:none}header b{font-size:14px}.tabs button{padding:6px 8px}
+  dl{grid-template-columns:104px minmax(0,1fr)}
+}
+@media(min-width:821px){.grab,.closep{display:none}}
+</style>
+</head>
+<body>
+<div id="veil"><b>Sleek RDC Field Platform</b><span class="hint" id="veilMsg">Loading…</span>
+<form id="login" hidden autocomplete="on" style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:320px">
+ <label class="hint" for="lUser">Username (your work email)</label><input id="lUser" name="username" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required style="width:100%;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px">
+ <label class="hint" for="lPass">Password</label><input id="lPass" name="password" type="password" autocomplete="current-password" required style="width:100%;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px">
+ <button class="btn" id="lGo" type="submit" style="width:100%;margin-top:4px">Sign in</button>
+ <span class="hint" id="lMsg"></span>
+</form></div>
+<header>
+  <b>Sleek RDC</b><span class="who" id="who"></span>
+  <div class="tabs" id="tabs"><button data-v="vMap" class="on">Map</button><button data-v="vDay">My follow-ups</button><button data-v="vAdmin" id="tabAdmin" hidden>Admin</button></div>
+</header>
+<div class="qbar" id="qbar"><span id="qtext"></span><button class="btn" id="qretry">Retry now</button></div>
+<main>
+  <section id="vMap" class="on">
+    <div style="position:relative;min-height:0;height:100%"><div id="map"></div>
+      <div class="mapbar"><input id="q" placeholder="Find a retailer, town or postcode district" autocomplete="off"><button id="fbtn">Filters</button></div>
+      <div id="qres"></div>
+      <details class="legend" id="legend"><summary>Key</summary>
+        <div class="li"><span class="rd" style="background:#9ca3af"></span>Not yet visited</div>
+        <div class="li"><span class="rd" style="background:#f59e0b"></span>Visited, follow-up required</div>
+        <div class="li"><span class="rd" style="background:#2563eb"></span>Display installed</div>
+        <div class="li"><span class="rd" style="background:#16a34a"></span>Purchased in the last <span class="inact">90</span> days</div>
+        <div class="li"><span class="rd" style="background:#dc2626"></span>Previously purchasing, none in <span class="inact">90</span> days</div>
+        <div class="li"><span class="rd sd" style="background:#fff"></span>Small = Surface Depot trade</div>
+        <div class="li"><span class="rd ring" style="background:#16a34a"></span>Ring = also has a display</div>
+        <div class="li"><span class="rd fu" style="background:#9ca3af;position:relative"></span>Purple dot = follow-up due</div>
+        <div class="li"><span class="rd od" style="background:#9ca3af;position:relative"></span>Red dot = follow-up overdue</div>
+        <div class="li"><span class="rd" style="background:#9ca3af;position:relative"><i class="mn">!</i></span>&nbsp;Black ! = visit notes missing</div>
+        <div class="li hint">Shading = territory: <span style="color:var(--D)">■</span> Danyal <span style="color:var(--S2)">■</span> Surinder <span style="color:var(--SH)">■</span> Sharron</div>
+      </details>
+    </div>
+    <div id="panel"><div class="grab"></div><div id="pbody"></div></div>
+  </section>
+  <section id="vDay"><div class="wrap" id="day"></div></section>
+  <section id="vAdmin"><div class="wrap" id="admin"></div></section>
+</main>
+<div id="toast"></div>
+<dialog id="dlg"><div class="in" id="dlgBody"></div></dialog>
+
+<script>
+const COL={D:'#2563eb',S2:'#16a34a',SH:'#ea7a14',U:'#a8a29e'}, NAME={D:'Danyal',S2:'Surinder',SH:'Sharron',U:'Unallocated'};
+const SCOL={grey:'#9ca3af',amber:'#f59e0b',blue:'#2563eb',green:'#16a34a',red:'#dc2626'};
+const SNAME={grey:'Not yet visited',amber:'Visited, follow-up required',blue:'Display installed, not yet purchasing',green:'Purchased recently',red:'Previously purchasing, now inactive'};
+const BR={f:'Sleek Flooring',w:'Sleek Walls',d:'Surface Depot'}, BS={f:'SF',w:'SW',d:'SD'};
+const OUTCOMES=['Interested','Not interested','Decision-maker unavailable','Follow-up required','Samples or brochures provided','Small display rack agreed','Premium display stand agreed','Existing retailer follow-up','Order opportunity identified','Retailer closed or no longer trading'];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id), nf=x=>Number(x||0).toLocaleString('en-GB');
+const gbp=x=>'£'+Number(x||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fd=s=>s?new Date(String(s).length===10?s+'T12:00:00':s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+const ft=s=>s?new Date(s).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const today=()=>new Date().toISOString().slice(0,10);
+let D=null, GEO=null, ME=null, ST={visits:[],clarifications:[],audit:[]}, map, cl, polys={}, BB={}, byK={}, F={own:'ALL',ter:'ALL',br:'all',vi:'all',di:'all',bu:'all',fu:'all'};
+
+let TOK=null; try{ TOK=localStorage.getItem('rdcTok'); }catch(e){}
+const API='https://script.google.com/macros/s/AKfycbxedRaaJi3xCboVWJEJmMSomL2w5oCCaGzPYcWKYLWjDNel5DWz-r2VrZBWj2pp2nSFZQ/exec';
+// No cookies are ever sent, so Google account sessions on this device cannot interfere.
+async function post(body){ let r; try{ r=await fetch(API,{method:'POST',credentials:'omit',redirect:'follow',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); }
+  catch(e){ throw Object.assign(new Error('No connection – your entry is kept on this phone and will retry.'),{net:true}); }
+  if(!r.ok) throw Object.assign(new Error('Service unavailable ('+r.status+') – your entry is kept and will retry.'),{net:true});
+  try{ return await r.json(); }catch(e){ throw Object.assign(new Error('Bad response'),{net:true}); } }
+async function call(a,p){ if(!TOK) throw Object.assign(new Error('NO_SESSION'),{code:'NO_SESSION'});
+  const j=await post({fn:'api',token:TOK,action:a,payload:p||{}});
+  if(j.error) throw Object.assign(new Error(j.error),{code:j.error,net:j.error==='Server error'});
+  return j; }
+function showLogin(msg){ try{ localStorage.removeItem('rdcTok'); }catch(e){} TOK=null; $('veil').style.display='flex'; $('veilMsg').textContent='Sign in'; $('login').hidden=false; $('lMsg').textContent=msg||''; }
+function bindLogin(){
+  $('login').addEventListener('submit',async ev=>{ ev.preventDefault(); $('lGo').disabled=true; $('lMsg').textContent='Signing in…';
+    try{ const r=await post({fn:'login',username:$('lUser').value.trim(),password:$('lPass').value});
+      if(r.token){ TOK=r.token; try{ localStorage.setItem('rdcTok',TOK); }catch(e){} location.reload(); return; }
+      $('lMsg').textContent=r.error||'Sign-in failed'; }
+    catch(e){ $('lMsg').textContent=e.message; }
+    $('lGo').disabled=false; });
+}
+function signOutNow(){ const t=TOK; try{ localStorage.removeItem('rdcTok'); }catch(e){} (t?post({fn:'signOut',token:t}):Promise.resolve()).catch(()=>{}).then(()=>location.reload()); }
+function toast(t,ms){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',ms||3200); }
+function LSget(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } } function LSset(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function uuid(){ return (crypto.randomUUID?crypto.randomUUID():'q'+Date.now()+Math.random().toString(16).slice(2)); }
+
+/* ---------- start ---------- */
+async function start(){
+  try{
+    const w=await call('whoami'); ME=w.me;
+    $('veilMsg').textContent='Loading the territory map…';
+    GEO=LSget('rdcGeo1',null); if(!GEO){ GEO=(await call('geo')).geo; LSset('rdcGeo1',GEO); }
+    $('veilMsg').textContent='Loading retailers…';
+    D=await call('bootstrap'); ST=D.state; ME=D.me;
+  }catch(e){
+    if(e.code==='NO_SESSION'){ showLogin(''); return; }
+    else $('veilMsg').innerHTML='Could not load: '+esc(e.message)+'<br><button class="btn" onclick="location.reload()">Try again</button>';
+    return;
+  }
+  $('who').innerHTML=esc((ME.name||ME.email)+(ME.rdc?' · '+NAME[ME.rdc]:'')+(ME.admin?' · admin':''))+' <a href="#" onclick="signOutNow();return false" style="color:inherit">sign out</a>';
+  if(ME.admin) $('tabAdmin').hidden=false;
+  document.querySelectorAll('.inact').forEach(x=>x.textContent=D.config.INACTIVE_DAYS);
+  D.outlets.forEach(o=>byK[o.k]=o);
+  initMap(); bind(); renderDay(); if(ME.admin) renderAdmin(); queueBar(); flush();
+  $('veil').style.display='none';
+  setInterval(flush,30000); window.addEventListener('online',flush);
+  setInterval(()=>call('state').then(r=>{ ST=r; refreshAll(); }).catch(()=>{}),120000);
+}
+/* ---------- map ---------- */
+function bucket(d){ const k=D.alloc[d]||'U'; return k==='MAN'?'U':k; }
+function initMap(){
+  map=L.map('map',{zoomControl:true,minZoom:6,maxZoom:18}).setView([53.75,-1.6],8);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  const cv=L.canvas({padding:.3}), pane=map.createPane('terr'); pane.style.zIndex=350; pane.style.pointerEvents='none';
+  Object.entries(GEO.polys).forEach(([d,r])=>{ const k=bucket(d); polys[d]=L.polygon(r,{renderer:cv,pane:'terr',interactive:false,stroke:false,fillColor:COL[k],fillOpacity:k==='U'?0.06:0.2}).addTo(map);
+    let a=90,b=180,c=-90,e=-180; r.forEach(x=>x.forEach(([y,z])=>{a=Math.min(a,y);c=Math.max(c,y);b=Math.min(b,z);e=Math.max(e,z);})); BB[d]=[a,b,c,e]; });
+  const lines=L.layerGroup().addTo(map), dl=L.layerGroup();
+  GEO.lines.forEach(([a,b,pts])=>{ const ka=bucket(a), kb=b?bucket(b):'X';
+    if(ka!==kb&&(ka!=='U'||kb!=='U')&&kb!=='X') L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#111',weight:2.4,opacity:.75}).addTo(lines);
+    else if(b) L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#44403c',weight:.7,opacity:.45}).addTo(dl); });
+  map.on('zoomend',()=>{ if(map.getZoom()>=10) dl.addTo(map); else dl.remove(); });
+  cl=L.markerClusterGroup({maxClusterRadius:48,disableClusteringAtZoom:15,spiderfyOnMaxZoom:true,showCoverageOnHover:false,chunkedLoading:true});
+  map.addLayer(cl); drawMarkers();
+  map.on('click',e=>{ const d=districtAt(e.latlng); if(d) showArea(d); });
+  if(ME.rdc&&!ME.admin){ const bb=L.latLngBounds([]); Object.keys(polys).filter(d=>bucket(d)===ME.rdc).forEach(d=>bb.extend(polys[d].getBounds())); if(bb.isValid()) map.fitBounds(bb,{padding:[10,10]}); }
+}
+function inRing(y,x,r){ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const yi=r[i][0],xi=r[i][1],yj=r[j][0],xj=r[j][1]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; }
+function districtAt(ll){ for(const d in BB){ const b=BB[d]; if(ll.lat<b[0]||ll.lat>b[2]||ll.lng<b[1]||ll.lng>b[3]) continue; if(GEO.polys[d].some(r=>inRing(ll.lat,ll.lng,r))) return d; } return null; }
+function visitsOf(k){ return allVisits().filter(v=>v['Retailer key']===k); }
+function allVisits(){ const pend=LSget('rdcQueue',[]).filter(q=>q.action==='recordVisit'&&!ST.visits.some(v=>v['Client ID']===q.payload.clientId)).map(q=>({'Visit ID':'','Client ID':q.payload.clientId,'Retailer key':q.payload.k,'Retailer':(byK[q.payload.k]||{}).n,'RDC':q.payload.rdc||ME.rdc,'Visit at':q.payload.at,'Report status':'notes_outstanding','Odoo sync':'local',_local:1}));
+  return ST.visits.concat(pend); }
+function openFollow(k){ return visitsOf(k).filter(v=>v['Follow-up date']&&String(v['Follow-up date']).slice(0,10)<=addDays(7)&&v['Report status']==='completed'&&!laterVisit(v)); }
+function laterVisit(v){ return visitsOf(v['Retailer key']).some(x=>x!==v&&String(x['Visit at'])>String(v['Visit at'])); }
+function addDays(n){ const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function status(o){ if(o.pb===1) return 'green'; if(o.pb===2) return 'red'; if(o.f&2) return 'blue'; if((o.f&4)||visitsOf(o.k).length) return 'amber'; return 'grey'; }
+function overdue(k){ return visitsOf(k).some(v=>v['Report status']==='completed'&&v['Follow-up date']&&String(v['Follow-up date']).slice(0,10)<today()&&!laterVisit(v)); }
+function missingNotes(k){ return visitsOf(k).some(v=>v['Report status']==='notes_outstanding'); }
+const isRet=o=>o.b.includes('f')||o.b.includes('w');
+function pass(o){ const f=o.f,b=o.b;
+  if(F.own!=='ALL'&&o.own!==F.own) return false; if(F.ter!=='ALL'&&bucket(o.d)!==F.ter) return false;
+  if(F.br==='f'&&!b.includes('f')) return false; if(F.br==='w'&&!b.includes('w')) return false; if(F.br==='fw'&&!(b.includes('f')&&b.includes('w'))) return false; if(F.br==='d'&&isRet(o)) return false;
+  const vis=(f&4)||visitsOf(o.k).length>0; if(F.vi==='yes'&&!vis) return false; if(F.vi==='no'&&(vis||f&1||f&2)) return false;
+  if(F.di==='yes'&&!(f&2)) return false; if(F.di==='no'&&(f&2)) return false;
+  if(F.bu==='yes'&&o.pb!==1) return false; if(F.bu==='no'&&(f&1)) return false; if(F.bu==='red'&&o.pb!==2) return false;
+  if(F.fu==='due'&&!openFollow(o.k).length) return false; if(F.fu==='over'&&!overdue(o.k)) return false; if(F.fu==='notes'&&!missingNotes(o.k)) return false;
+  return true; }
+function icon(o){ const st=status(o), sd=!isRet(o), ring=(o.f&2)&&st!=='blue', od=overdue(o.k), fu=!od&&openFollow(o.k).length>0, mn=missingNotes(o.k);
+  return L.divIcon({className:'rdi',html:'<span class="rd'+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
+function drawMarkers(){ cl.clearLayers(); const ms=[];
+  D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false}); m.on('click',()=>openRetailer(o)); ms.push(m); });
+  cl.addLayers(ms); }
+/* ---------- panel ---------- */
+function panel(h){ $('pbody').innerHTML='<div class="row" style="justify-content:flex-end"><button class="btn closep" onclick="closePanel()">Close</button></div>'+h; $('panel').classList.add('open'); $('panel').scrollTop=0; }
+function closePanel(){ $('panel').classList.remove('open'); CUR=null; }
+function pill(k){ return '<span class="pill" style="background:'+COL[k]+'">'+esc(NAME[k])+'</span>'; }
+function canAct(o){ return ME.admin||o.own===ME.rdc; }
+function vstat(v){ if(v._local) return '<span class="vs local">Saved on this phone – sending</span>';
+  if(v['Report status']==='notes_outstanding') return '<span class="vs notes">Visit recorded – notes outstanding</span>';
+  const s=v['Odoo sync']; if(s==='synced') return '<span class="vs ok">'+(/manually/.test(v['Sync detail']||'')?'Entered in Odoo by Hibba':'Successfully updated in Odoo')+'</span>'; if(s==='failed') return '<span class="vs fail">Synchronisation failed – action required</span>';
+  return '<span class="vs await">Report completed · saved – awaiting Odoo synchronisation</span>'; }
+function showArea(d){ CUR=null; const t=D.d2t[d]||d, os=D.outlets.filter(o=>o.d===d).sort((a,b)=>(b.f&7)-(a.f&7)||a.n.localeCompare(b.n)), k=bucket(d);
+  const nol=os.filter(o=>o.la==null).length;
+  panel('<h2><span>'+esc(t)+' · '+esc(d)+'</span>'+pill(k)+'</h2><div class="hint">'+nf(os.length)+' retailers'+(nol?' · '+nol+' without map coordinates (listed here)':'')+'</div><div class="list">'+
+    os.map(o=>'<button onclick="openRetailer(byK[\''+o.k+'\'])"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+o.b.split('').map(x=>BS[x]).join('+')+(o.la==null?' · not on map':'')+' · '+esc(NAME[o.own])+'</span></button>').join('')+'</div>'); }
+function dispInfo(o){ const rows=(D.displays||[]).filter(x=>o.ids&&o.ids.indexOf(x.lead)>=0);
+  if(rows.length) return rows.map(x=>'<b>'+esc(x.type)+'</b> · '+esc(x.status)+(x.installed?' · installed '+fd(x.installed):' · not yet installed')+'<br><span class="hint">Purchase target '+nf(x.target)+' m² · qualifying to date '+(x.qual==null?'not yet entered by Finance':nf(x.qual)+' m² ('+Math.round(100*x.qual/x.target)+'%)')+' · next review '+(x.review?fd(x.review):'not scheduled')+'</span>').join('<br>');
+  return (o.f&2)?'Display Installed stage in Odoo <span class="na">(type not recorded: small rack or premium stand unconfirmed)</span>':'No display recorded'; }
+let CUR=null;
+function openRetailer(o){ if(!o) return; CUR=o.k; const st=status(o), x=o.x, full=!!x, NA='<span class="na">Not recorded in Odoo</span>';
+  const pcs=full?x.pc:[], dest=o.la!=null&&o.loc==='P'?o.la+','+o.ln:(pcs[0]||'');
+  const vs=visitsOf(o.k).sort((a,b)=>String(b['Visit at']).localeCompare(String(a['Visit at'])));
+  const oc=full?(x.oc!=null?x.oc:(x.ords||[]).length):0, m2=full?(x.m2!=null?x.m2:(x.ords||[]).reduce((s,r)=>s+(+r[3]||0),0)):0;
+  let h='<h2><span>'+esc(o.n)+'</span>'+pill(o.own)+'</h2><div><span class="pill" style="background:'+SCOL[st]+';color:'+(st==='grey'||st==='amber'?'#1c1917':'#fff')+'">'+SNAME[st]+'</span>'+((o.f&2)&&st!=='blue'?' <span class="pill" style="background:#dbeafe;color:#1e3a8a">+ display</span>':'')+(o.h?' <span class="pill" style="background:#111">'+(o.h==='HOLD'?'protected, under review':'protected relationship')+'</span>':'')+'</div>'+
+    '<div class="acts">'+(full&&x.tel&&x.tel[0]?'<a href="tel:'+esc(String(x.tel[0]).replace(/[^+\d]/g,''))+'">Call</a>':'<span>Call</span>')+(full&&x.em&&x.em[0]?'<a href="mailto:'+esc(x.em[0])+'">Email</a>':'<span>Email</span>')+(full&&x.web&&x.web[0]?'<a target="_blank" rel="noopener" href="'+esc(/^https?:\/\//.test(x.web[0])?x.web[0]:'https://'+x.web[0])+'">Website</a>':'<span>Website</span>')+(dest?'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'">Directions</a>':'<span>Directions</span>')+'</div>';
+  if(canAct(o)) h+='<button class="big" onclick="recordVisit(\''+o.k+'\')">Record visit</button>';
+  else h+='<div class="box hint">Allocated to <b>'+esc(NAME[o.own])+'</b>. Do not approach without authorisation.</div>';
+  const outst=vs.filter(v=>v['Report status']==='notes_outstanding');
+  if(outst.length&&canAct(o)) h+=outst.map(v=>'<button class="btn pri" style="width:100%;margin-bottom:6px" onclick="openReport(\''+esc(v['Visit ID'])+'\',\''+esc(v['Client ID'])+'\')">Complete visit report ('+ft(v['Visit at'])+')</button>').join('');
+  h+='<dl><dt>Address</dt><dd>'+(full?(x.addr.length?x.addr.map(esc).join('<br>'):'<span class="na">No address in Odoo</span>'):'<span class="hint">Shown to the assigned RDC</span>')+'</dd>'+
+   '<dt>Postcode</dt><dd>'+(full?esc(pcs.join(', ')||'—'):'')+' '+esc(D.d2t[o.d]||'')+' ('+esc(o.d)+')'+(o.la==null?' <span class="na">· not on map: location needs checking</span>':'')+'</dd>'+
+   (full?'<dt>Telephone</dt><dd>'+(x.tel&&x.tel.length?x.tel.map(esc).join('<br>'):NA)+'</dd><dt>Email</dt><dd>'+(x.em&&x.em.length?x.em.map(esc).join('<br>'):NA)+'</dd><dt>Website</dt><dd>'+(x.web&&x.web.length?x.web.map(esc).join('<br>'):NA)+'</dd><dt>Contact name</dt><dd>'+(x.cn&&x.cn.length?x.cn.map(esc).join('<br>'):NA)+'</dd>':'<dt>Contact details</dt><dd><span class="hint">Shown to the assigned RDC</span></dd>')+
+   '<dt>Assigned RDC</dt><dd>'+esc(NAME[o.own])+(o.h?(o.h==='HOLD'?' (protected, under review)':' (protected relationship)'):'')+'</dd>'+
+   '<dt>Brands</dt><dd>'+(o.b.includes('f')&&o.b.includes('w')?'Suitable for both brands: ':'')+o.b.split('').map(c=>BR[c]).join(', ')+'</dd>'+
+   '<dt>CRM stage</dt><dd>'+(full?x.recs.map(r=>esc(BS[r.b]+': '+(r.st||'Prospect Identified'))+' <span class="hint">Odoo '+esc(r.id)+'</span>').join('<br>'):esc(o.st||'Prospect Identified'))+'</dd>'+
+   '<dt>Display</dt><dd>'+(full?dispInfo(o):((o.f&2)?'Display installed':'No display recorded'))+'</dd>';
+  if(full) h+='<dt>Orders</dt><dd>'+(oc?nf(oc)+' order'+(oc>1?'s':'')+' · '+nf(m2)+' m² flooring/panels':'No confirmed orders')+'</dd><dt>Last order</dt><dd>'+(o.lo?fd(o.lo):'—')+'</dd>'+(x.fu?'<dt>Odoo follow-up</dt><dd>'+fd(x.fu)+(x.fs?' · '+esc(x.fs):'')+'</dd>':'');
+  const fu=vs.filter(v=>v['Follow-up date']&&v['Report status']==='completed')[0];
+  h+='<dt>Next follow-up</dt><dd>'+(fu?fd(fu['Follow-up date'])+' · '+esc(fu['Next action']||''):'None set')+'</dd>'+
+   '<dt>Last visit</dt><dd>'+lastVisit(o,vs)+'</dd></dl>'+(full?'<div id="pdx" class="hint">Loading Odoo history…</div>':'')+'<div class="hint">Odoo data as of '+ft(D.asof)+' (daily refresh).</div>';
+  h+='<h3>Visits on this platform</h3>'+(vs.length?'<div class="list">'+vs.map(v=>'<div><b>'+ft(v['Visit at'])+'</b> · '+esc(NAME[v['RDC']]||'')+'<br>'+vstat(v)+(v['Outcome']?'<br>'+esc(v['Outcome']):'')+(v['Notes']?'<br><span class="hint">'+esc(String(v['Notes']).slice(0,240))+'</span>':'')+(v['Admin supplement']?'<br><span class="hint"><i>Admin: '+esc(v['Admin supplement'])+'</i></span>':'')+(v['Visit ID']?'<br><button class="btn" style="margin-top:4px" onclick="visitDlg(\''+esc(v['Visit ID'])+'\')">Details</button>':'')+'</div>').join('')+'</div>':'<div class="hint">No visits recorded here yet.</div>');
+  panel(h); if(full) loadDetail(o); }
+function lastVisit(o,vs){ const p=vs.length?String(vs[0]['Visit at']).slice(0,10):''; const d=[o.lv||'',p].sort().pop();
+  return d?fd(d)+(d===p?' (this platform)':' (Odoo)'):'<span class="na">No visit recorded in Odoo or on this platform</span>'; }
+const DXC={};
+async function loadDetail(o){ const k=o.k; let r=DXC[k];
+  if(!r){ try{ r=await call('detail',{k}); DXC[k]=r; }catch(e){ const el=$('pdx'); if(el&&CUR===k) el.textContent=e.net?'Odoo history needs a connection.':e.message; return; } }
+  const el=$('pdx'); if(!el||CUR!==k) return; el.className=''; el.innerHTML=dxHtml(o,r); }
+function dxHtml(o,r){ const x=r.dx||{}, NA='<span class="na">None recorded in Odoo</span>', t=today();
+  if(!r.has) return '<div class="hint">Odoo notes, activities and order lines arrive with the next daily refresh.</div>';
+  const sec=(title,body)=>'<h3>'+title+'</h3>'+body;
+  const ac=(x.ac||[]), ol=(x.ol||[]), ov=(x.ov||[]), dp=(x.dp||[]), nt=(x.nt||[]), ds=(x.ds||[]);
+  let h=sec('Outstanding actions (Odoo)',ac.length?'<div class="list">'+ac.map(a=>'<div><b'+(a[0]&&a[0]<t?' style="color:#b91c1c"':'')+'>'+(a[0]?fd(a[0]):'No date')+(a[0]&&a[0]<t?' · overdue':'')+'</b> · '+esc(a[1]||'')+(a[3]?' · '+esc(a[3]):'')+(a[2]?'<br>'+esc(a[2]):'')+'</div>').join('')+'</div>':'<div>'+NA+'</div>');
+  h+=sec('Order history',ol.length?'<div class="hint">'+nf(ol.length)+' confirmed order'+(ol.length>1?'s':'')+' · £'+nf2(x.val)+' ex VAT · last order '+fd(ol[0][1])+'</div><div class="list">'+ol.map(q=>'<div><b>'+esc(q[0])+'</b> · '+fd(q[1])+' · '+esc(q[4]||'')+' · <b>£'+nf2(q[2])+'</b>'+(q[3]&&q[3].length?'<table class="t" style="margin-top:4px">'+q[3].map(l=>'<tr><td>'+esc(l[0])+'</td><td style="text-align:right">'+nf(l[1])+'</td><td style="text-align:right">£'+nf2(l[2])+'</td></tr>').join('')+'</table>':'')+'</div>').join('')+'</div>':'<div>No confirmed orders in Odoo (genuine zero: all confirmed orders are checked).</div>');
+  h+=sec('Displays and materials (Odoo)',(dp.length?'<div class="list">'+dp.map(d=>'<div><b>'+esc(d[0])+'</b> · '+esc(d[1])+(d[2]>1?' × '+d[2]:'')+(d[6]?' · '+esc(d[6]):'')+(d[3]?'<br>'+esc(d[3]):'')+(d[5]?'<br><span class="hint">'+esc(d[5])+'</span>':'')+'</div>').join('')+'</div>':'<div>No display record in Odoo</div>')+
+     (ov.some(v=>v[3])?'<div class="hint">Materials left (Odoo visits): '+esc([...new Set(ov.flatMap(v=>v[3]?v[3].split(', '):[]))].join(', '))+'</div>':''));
+  h+=sec('Visits recorded in Odoo',ov.length?'<div class="list">'+ov.map(v=>'<div><b>'+(v[0]?fd(v[0]):'No date')+'</b> · '+esc(v[1]||'')+(v[2]?' · '+esc(v[2]):'')+(v[3]?'<br>Left: '+esc(v[3]):'')+(v[4]?'<br>Next: '+esc(v[4])+(v[5]?' ('+fd(v[5])+')':''):'')+(v[6]?'<br><span class="hint">'+esc(v[6])+'</span>':'')+'</div>').join('')+'</div>':'<div>'+NA+'</div>');
+  h+=sec('CRM notes (Odoo)',(nt.length?'<div class="list">'+nt.map(n=>'<div><b>'+fd(n[0])+'</b> · '+esc(n[1]||'')+'<br>'+esc(n[2])+'</div>').join('')+'</div>':'<div>No CRM notes in Odoo</div>')+(ds.length?'<div class="hint" style="margin-top:4px">Lead record: '+ds.map(esc).join('<br>')+'</div>':''));
+  return h; }
+function nf2(v){ return Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+/* ---------- visit capture ---------- */
+function queue(action,payload){ const q=LSget('rdcQueue',[]); q.push({qid:uuid(),action,payload,tries:0,at:new Date().toISOString()}); LSset('rdcQueue',q); queueBar(); return flush(); }
+let flushing=false;
+async function flush(){ if(flushing) return; flushing=true; let q=LSget('rdcQueue',[]);
+  try{ while(q.length){ const it=q[0];
+      try{ const r=await call(it.action,it.payload); if(r.state){ ST=r.state; } q.shift(); LSset('rdcQueue',q);
+        if(it.action==='recordVisit') toast(r.duplicate?'Already recorded':'Visit recorded – notes outstanding'); if(it.action==='saveReport') toast('Report saved – awaiting Odoo synchronisation');
+      }catch(e){ if(e.net){ it.tries++; LSset('rdcQueue',q); break; } it.err=e.message; q.shift(); LSset('rdcQueue',q); LSset('rdcFailed',LSget('rdcFailed',[]).concat([it])); toast('Not saved: '+e.message,6000); }
+      q=LSget('rdcQueue',[]); } }
+  finally{ flushing=false; queueBar(); refreshAll(); } }
+function queueBar(){ const q=LSget('rdcQueue',[]), f=LSget('rdcFailed',[]); const n=q.length; $('qbar').style.display=(n||f.length)?'flex':'none';
+  $('qtext').textContent=(n?n+' item'+(n>1?'s':'')+' saved on this phone, waiting to send. ':'')+(f.length?f.length+' could not be saved (see My day).':''); }
+function refreshAll(){ if(!D) return; drawMarkers(); renderDay(); if(ME.admin) renderAdmin(); if(CUR&&$('panel').classList.contains('open')||CUR&&window.innerWidth>820) openRetailer(byK[CUR]); }
+function recordVisit(k){ const o=byK[k]; let rdc=ME.rdc;
+  if(ME.admin&&!ME.rdc){ rdc=o.own==='U'?'':o.own; }
+  const cid=uuid(); queue('recordVisit',{k,clientId:cid,at:new Date().toISOString(),rdc});
+  setTimeout(()=>openReport('',cid),150); }
+function openReport(id,cid){ const v=allVisits().find(x=>(id&&x['Visit ID']===id)||(cid&&x['Client ID']===cid))||{}; const o=byK[v['Retailer key']]||{};
+  const pi=String(v['Product interest']||'');
+  $('dlgBody').innerHTML='<h2>Visit report</h2><div class="hint">'+esc(o.n||'')+' · visited '+ft(v['Visit at'])+'</div>'+
+   '<label class="f">Person spoken to</label><input class="i" id="rContact" value="'+esc(v['Contact']||'')+'">'+
+   '<label class="f">Outcome</label><select class="i" id="rOutcome"><option value="">Choose…</option>'+OUTCOMES.map(x=>'<option'+(v['Outcome']===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'+
+   '<label class="f">Notes</label><textarea class="i" id="rNotes" placeholder="Type, or tap the microphone on your keyboard to dictate">'+esc(v['Notes']||'')+'</textarea>'+
+   '<label class="f">Product interest</label><div class="chk">'+['Sleek Flooring','Sleek Walls','Surface Depot'].map(x=>'<label><input type="checkbox" value="'+x+'"'+(pi.indexOf(x)>=0?' checked':'')+'> '+x+'</label>').join('')+'</div>'+
+   '<label class="f">Display interest</label><select class="i" id="rDisp">'+['','Interested','Small display rack agreed','Premium display stand agreed','Not interested'].map(x=>'<option'+(v['Display interest']===x?' selected':'')+' value="'+x+'">'+(x||'None discussed')+'</option>').join('')+'</select>'+
+   '<div class="hint">An agreed display is not recorded as installed until installation is confirmed.</div>'+
+   '<label class="f">Agreed next action</label><input class="i" id="rNext" value="'+esc(v['Next action']||'')+'">'+
+   '<label class="f">Follow-up date</label><input class="i" type="date" id="rFollow" value="'+esc(String(v['Follow-up date']||'').slice(0,10))+'">'+
+   '<div class="row" style="margin-top:12px"><button class="btn pri" id="rSave" style="flex:1;padding:12px">Save report</button><button class="btn" onclick="$(\'dlg\').close()">Later</button></div>'+
+   '<div class="hint" style="margin-top:6px">Reports must be completed by the end of the working day.</div>';
+  $('dlg').showModal();
+  $('rSave').onclick=()=>{ const p={id:v['Visit ID']||'',clientId:v['Client ID']||cid,contact:$('rContact').value.trim(),outcome:$('rOutcome').value,notes:$('rNotes').value.trim(),products:[...$('dlgBody').querySelectorAll('.chk input:checked')].map(x=>x.value),display:$('rDisp').value,next:$('rNext').value.trim(),follow:$('rFollow').value};
+    if(!p.outcome){ toast('Choose an outcome'); return; } if(!p.notes){ toast('Add your notes'); return; }
+    $('dlg').close(); queue('saveReport',p); }; }
+function visitDlg(id){ const v=ST.visits.find(x=>x['Visit ID']===id); if(!v) return; const o=byK[v['Retailer key']]||{}; const cs=ST.clarifications.filter(c=>c['Visit ID']===id);
+  const mine=ME.admin||v['RDC']===ME.rdc;
+  let h='<h2>'+esc(v['Retailer'])+'</h2><div>'+vstat(v)+'</div><dl><dt>Visit</dt><dd>'+ft(v['Visit at'])+' · '+esc(NAME[v['RDC']]||'')+(v['On behalf']===true?' (entered by '+esc(v['Entered by'])+')':'')+'</dd><dt>Recorded</dt><dd>'+ft(v['Recorded at'])+'</dd>'+
+   '<dt>Spoke to</dt><dd>'+esc(v['Contact']||'—')+'</dd><dt>Outcome</dt><dd>'+esc(v['Outcome']||'—')+'</dd><dt>Notes</dt><dd>'+esc(v['Notes']||'—').replace(/\n/g,'<br>')+'</dd>'+
+   '<dt>Products</dt><dd>'+esc(v['Product interest']||'—')+'</dd><dt>Display</dt><dd>'+esc(v['Display interest']||'—')+'</dd><dt>Next action</dt><dd>'+esc(v['Next action']||'—')+(v['Follow-up date']?' · '+fd(v['Follow-up date']):'')+'</dd>'+
+   (v['Admin supplement']?'<dt>Admin supplement</dt><dd>'+esc(v['Admin supplement']).replace(/\n/g,'<br>')+'</dd>':'')+'<dt>Odoo</dt><dd>'+esc(v['Sync detail']||'')+'</dd></dl>';
+  if(cs.length) h+='<h3>Clarification requests</h3>'+cs.map(c=>'<div class="box"><b>'+esc(c['Status'])+'</b> · '+ft(c['Requested at'])+'<br>'+esc(c['Message'])+(c['Response']?'<br><i>Reply: '+esc(c['Response'])+'</i>':'')+
+     (c['Status']==='open'&&!ME.admin?'<textarea class="i" id="resp_'+esc(c['Request ID'])+'" placeholder="Your reply"></textarea><button class="btn pri" onclick="respond(\''+esc(c['Request ID'])+'\')">Send reply</button>':'')+
+     (ME.admin&&c['Status']!=='resolved'?'<div class="row" style="margin-top:6px"><button class="btn" onclick="resolveC(\''+esc(c['Request ID'])+'\')">Mark resolved</button></div>':'')+'</div>').join('');
+  if(mine) h+='<div class="row" style="margin-top:8px">'+(v['Odoo sync']!=='synced'&&(v['RDC']===ME.rdc||ME.admin)?'<button class="btn" onclick="$(\'dlg\').close();openReport(\''+esc(id)+'\')">'+(v['Report status']==='completed'?'Edit report':'Complete report')+'</button>':'')+'<button class="btn" onclick="fixTime(\''+esc(id)+'\')">Correct date/time</button></div>';
+  if(ME.admin) h+='<h3>Admin</h3><textarea class="i" id="admTxt" placeholder="Clarification request, or supplementary information"></textarea><div class="row" style="margin-top:6px"><button class="btn" onclick="reqClar(\''+esc(id)+'\')">Request clarification from RDC</button><button class="btn" onclick="supp(\''+esc(id)+'\')">Add supplement (original kept)</button>'+(v['Odoo sync']==='failed'?'<button class="btn" onclick="act(\'retrySync\',{id:\''+esc(id)+'\'})">Retry Odoo update</button>':'')+(v['Report status']==='completed'&&v['Odoo sync']!=='synced'?'<button class="btn" onclick="act(\'markTransferred\',{id:\''+esc(id)+'\'})">Mark as entered in Odoo</button>':'')+'</div>';
+  h+='<div class="row" style="margin-top:12px"><button class="btn" onclick="$(\'dlg\').close()">Close</button>'+(o.k?'<button class="btn" onclick="$(\'dlg\').close();goRetailer(\''+o.k+'\')">Open retailer</button>':'')+'</div>';
+  $('dlgBody').innerHTML=h; if(!$('dlg').open) $('dlg').showModal(); }
+async function act(a,p,msg){ try{ const r=await call(a,p); if(r.state) ST=r.state; toast(msg||'Saved'); refreshAll(); if($('dlg').open&&p.id) visitDlg(p.id); }catch(e){ toast(e.message,5000); } }
+function reqClar(id){ const t=$('admTxt').value.trim(); if(!t) return toast('Write the request first'); act('requestClarification',{id,message:t},'Clarification requested'); }
+function supp(id){ const t=$('admTxt').value.trim(); if(!t) return toast('Write the supplement first'); act('adminSupplement',{id,text:t},'Supplement added'); }
+function respond(cid){ const t=$('resp_'+cid).value.trim(); if(!t) return; act('respondClarification',{cid,response:t},'Reply sent'); }
+function resolveC(cid){ act('resolveClarification',{cid},'Resolved'); }
+function fixTime(id){ const v=ST.visits.find(x=>x['Visit ID']===id); const loc=new Date(new Date(v['Visit at']).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  $('dlgBody').innerHTML='<h2>Correct visit date/time</h2><input class="i" type="datetime-local" id="ftAt" value="'+loc+'"><label class="f">Reason</label><input class="i" id="ftWhy"><div class="row" style="margin-top:10px"><button class="btn pri" id="ftGo">Save correction</button><button class="btn" onclick="visitDlg(\''+id+'\')">Cancel</button></div><div class="hint">The original time and your reason are kept in the audit history.</div>';
+  $('ftGo').onclick=()=>{ const at=new Date($('ftAt').value); act('correctTime',{id,at:at.toISOString(),reason:$('ftWhy').value.trim()},'Time corrected'); }; }
+function goRetailer(k){ const o=byK[k]; showView('vMap'); if(o.la!=null) map.setView([o.la,o.ln],16); openRetailer(o); }
+/* ---------- search & filters ---------- */
+function search(q){ const el=$('qres'); q=q.trim().toLowerCase(); if(q.length<2){ el.style.display='none'; return; } const up=q.toUpperCase();
+  const hits=D.outlets.filter(o=>o.n.toLowerCase().includes(q)||o.d===up||(D.d2t[o.d]||'').toLowerCase()===q).slice(0,50);
+  const nl=D.noloc.filter(x=>x.n.toLowerCase().includes(q)).slice(0,15);
+  el.innerHTML=hits.map(o=>'<button onclick="pick(\''+o.k+'\')"><b>'+esc(o.n)+'</b> <span class="hint">'+o.b.split('').map(x=>BS[x]).join('+')+' · '+esc(D.d2t[o.d]||'')+' '+esc(o.d)+' · '+esc(NAME[o.own])+(o.la==null?' · not on map':'')+'</span></button>').join('')+
+    (nl.length?'<div class="hint" style="padding:6px 11px;background:#fff7ed">No usable location in Odoo</div>'+nl.map(x=>'<div style="padding:8px 11px;border-bottom:1px solid #f1efec"><b>'+esc(x.n)+'</b> <span class="hint">'+x.b.split('').map(c=>BS[c]).join('+')+' · '+esc(x.city||'no town')+' · not allocated until the address is completed</span></div>').join(''):'')+
+    (!hits.length&&!nl.length?'<div class="hint" style="padding:9px 11px">No match</div>':''); el.style.display='block'; }
+function pick(k){ $('qres').style.display='none'; $('q').value=''; const o=byK[k]; if(o.la!=null) map.setView([o.la,o.ln],16); openRetailer(o); }
+function filters(){ const sel=(id,label,opts)=>'<label class="hint">'+label+'<select id="'+id+'">'+opts.map(([v,t])=>'<option value="'+v+'"'+(F[id]===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>';
+  const R=[['ALL','All'],['D','Danyal'],['S2','Surinder'],['SH','Sharron'],['U','Unallocated']];
+  $('dlgBody').innerHTML='<h2>Filters</h2><div class="flt">'+sel('own','Assigned RDC',R)+sel('ter','Territory',R)+sel('br','Brand',[['all','All brands'],['f','Sleek Flooring'],['w','Sleek Walls'],['fw','Suitable for both brands'],['d','Surface Depot trade']])+
+   sel('vi','Visit status',[['all','Any'],['no','Not yet visited'],['yes','Visited']])+sel('di','Display',[['all','Any'],['yes','Display installed'],['no','No display']])+sel('bu','Purchasing',[['all','Any'],['yes','Purchased in the last '+D.config.INACTIVE_DAYS+' days'],['red','Previously purchasing, now inactive'],['no','Never purchased']])+sel('fu','Follow-ups and reports',[['all','Any'],['due','Follow-up due within 7 days'],['over','Overdue follow-up'],['notes','Visit notes missing']])+'</div>'+
+   '<div class="row" style="margin-top:12px"><button class="btn pri" id="fGo">Apply</button><button class="btn" id="fClr">Clear</button><button class="btn" onclick="$(\'dlg\').close()">Close</button></div>';
+  $('dlg').showModal(); $('fGo').onclick=()=>{ Object.keys(F).forEach(k=>{ const e=$(k); if(e) F[k]=e.value; }); $('dlg').close(); drawMarkers(); $('fbtn').textContent=Object.values(F).some(v=>v!=='ALL'&&v!=='all')?'Filters •':'Filters'; };
+  $('fClr').onclick=()=>{ F={own:'ALL',ter:'ALL',br:'all',vi:'all',di:'all',bu:'all',fu:'all'}; $('dlg').close(); drawMarkers(); $('fbtn').textContent='Filters'; }; }
+/* ---------- my day ---------- */
+function renderDay(){ const rdc=ME.rdc||($('dayRdc')&&$('dayRdc').value)||'D';
+  const vs=ST.visits.filter(v=>v['RDC']===rdc), t=today(), wk=addDays(-((new Date().getDay()+6)%7));
+  const vt=vs.filter(v=>String(v['Visit at']).slice(0,10)===t), vw=vs.filter(v=>String(v['Visit at']).slice(0,10)>=wk);
+  const out=allVisits().filter(v=>v['RDC']===rdc&&v['Report status']==='notes_outstanding');
+  const fus=vs.filter(v=>v['Report status']==='completed'&&v['Follow-up date']&&!laterVisit(v));
+  const due=fus.filter(v=>String(v['Follow-up date']).slice(0,10)===t), over=fus.filter(v=>String(v['Follow-up date']).slice(0,10)<t), up=fus.filter(v=>{const d=String(v['Follow-up date']).slice(0,10);return d>t&&d<=addDays(14);});
+  const ids={}; vs.forEach(v=>ids[v['Visit ID']]=1); const cl=ST.clarifications.filter(c=>ids[c['Visit ID']]&&c['Status']==='open');
+  const own=D.outlets.filter(o=>o.own===rdc), att=own.filter(o=>o.pb===2), dop=vs.filter(v=>/agreed|Interested/.test(v['Display interest']||'')&&!laterVisit(v));
+  const buy=own.filter(o=>o.lo&&o.lo>=addDays(-30)).sort((a,b)=>b.lo.localeCompare(a.lo));
+  const link=(k,txt)=>'<button onclick="goRetailer(\''+k+'\')">'+txt+'</button>';
+  const vl=(arr,f)=>arr.length?'<div class="list">'+arr.map(f).join('')+'</div>':'<div class="hint">None</div>';
+  const failed=LSget('rdcFailed',[]);
+  $('day').innerHTML=(ME.admin&&!ME.rdc?'<div class="row"><b>Dashboard for</b><select id="dayRdc" onchange="renderDay()" class="btn">'+['D','S2','SH'].map(k=>'<option value="'+k+'"'+(k===rdc?' selected':'')+'>'+NAME[k]+'</option>').join('')+'</select></div>':'<h2>'+esc(NAME[rdc]||'')+' · my day</h2>')+
+   '<div class="kpis"><div><b>'+vt.length+'</b><span>Visits today</span></div><div><b>'+vw.length+'</b><span>Visits this week</span></div><div><b>'+out.length+'</b><span>Reports outstanding</span></div><div><b>'+due.length+'</b><span>Follow-ups today</span></div><div><b>'+over.length+'</b><span>Overdue follow-ups</span></div><div><b>'+cl.length+'</b><span>Requests from Hibba</span></div></div>'+
+   (failed.length?'<div class="box" style="border-color:#fca5a5"><b>Not saved</b>'+failed.map((f,i)=>'<div class="hint">'+esc(f.action)+': '+esc(f.err)+'</div>').join('')+'<button class="btn" onclick="localStorage.removeItem(\'rdcFailed\');queueBar();renderDay()">Dismiss</button></div>':'')+
+   '<div class="box"><h3>Outstanding visit reports</h3>'+vl(out,v=>'<button onclick="openReport(\''+esc(v['Visit ID'])+'\',\''+esc(v['Client ID'])+'\')"><b>'+esc(v['Retailer'])+'</b> · '+ft(v['Visit at'])+'<br>'+vstat(v)+'</button>')+'</div>'+
+   '<div class="box"><h3>Requests from Hibba</h3>'+vl(cl,c=>'<button onclick="visitDlg(\''+esc(c['Visit ID'])+'\')"><b>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</b><br>'+esc(c['Message'])+'</button>')+'</div>'+
+   '<div class="box"><h3>Follow-ups</h3><div class="hint">Overdue</div>'+vl(over,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'<div class="hint">Today</div>'+vl(due,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+esc(v['Next action']||'')))+'<div class="hint">Next 14 days</div>'+vl(up,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'</div>'+
+   '<div class="box"><h3>Retailers requiring attention</h3><div class="hint">Previously purchasing, no order for '+D.config.INACTIVE_DAYS+' days</div>'+vl(att,o=>link(o.k,'<b>'+esc(o.n)+'</b> · last order '+fd(o.lo)))+'</div>'+
+   '<div class="box"><h3>Display opportunities</h3>'+vl(dop,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+esc(v['Display interest'])))+'</div>'+
+   '<div class="box"><h3>Recent purchasing in your territory (30 days)</h3>'+vl(buy,o=>link(o.k,'<b>'+esc(o.n)+'</b> · last order '+fd(o.lo)))+'</div>'+
+   '<div class="hint">Data from Odoo: '+ft(D.asof)+'. Visits on this platform update every 2 minutes.</div>'; }
+/* ---------- admin ---------- */
+let AF={from:addDays(-((new Date().getDay()+6)%7)),to:today(),rdc:'ALL',st:'all',q:''};
+function renderAdmin(){ const inR=v=>{const d=String(v['Visit at']).slice(0,10);return d>=AF.from&&d<=AF.to;};
+  const vs=ST.visits.filter(v=>inR(v)&&(AF.rdc==='ALL'||v['RDC']===AF.rdc)&&(!AF.q||String(v['Retailer']).toLowerCase().includes(AF.q.toLowerCase()))&&(AF.st==='all'||(AF.st==='notes'&&v['Report status']==='notes_outstanding')||(AF.st==='done'&&v['Report status']==='completed')||(AF.st==='failed'&&v['Odoo sync']==='failed')||(AF.st==='await'&&v['Report status']==='completed'&&v['Odoo sync']==='awaiting')||(AF.st==='synced'&&v['Odoo sync']==='synced')));
+  const t=today(), now=Date.now();
+  const row=k=>{ const a=vs.filter(v=>k==='ALL'||v['RDC']===k), uniq=new Set(a.map(v=>v['Retailer key'])).size;
+    const first={}; ST.visits.slice().sort((x,y)=>String(x['Visit at']).localeCompare(String(y['Visit at']))).forEach(v=>{ if(!first[v['Retailer key']]) first[v['Retailer key']]=v['Visit ID']; });
+    const nw=a.filter(v=>first[v['Retailer key']]===v['Visit ID']&&!(byK[v['Retailer key']]||{}).lv).length;
+    const fu=a.filter(v=>v['Follow-up date']&&v['Report status']==='completed'&&!laterVisit(v));
+    return [a.length,uniq,nw,a.length-nw,a.filter(v=>v['Report status']==='completed').length,a.filter(v=>v['Report status']==='notes_outstanding').length,a.filter(v=>/agreed|Interested/.test(v['Display interest']||'')).length,a.filter(v=>v['Outcome']==='Order opportunity identified').length,fu.length,fu.filter(v=>String(v['Follow-up date']).slice(0,10)<t).length,a.filter(v=>v['Odoo sync']==='synced').length,a.filter(v=>v['Report status']==='completed'&&v['Odoo sync']==='awaiting').length,a.filter(v=>v['Odoo sync']==='failed').length]; };
+  const H=['Visits','Unique retailers','New retailer visits','Repeat visits','Reports completed','Missing notes','Display interest/commitments','Order opportunities','Follow-ups outstanding','Overdue follow-ups','Updated in Odoo','Awaiting sync','Failed sync'];
+  const ks=['D','S2','SH'];
+  const outc={}; vs.forEach(v=>{ if(v['Outcome']) outc[v['Outcome']]=(outc[v['Outcome']]||0)+1; });
+  const miss=ST.visits.filter(v=>v['Report status']==='notes_outstanding'), fail=ST.visits.filter(v=>v['Odoo sync']==='failed');
+  const clo=ST.clarifications.filter(c=>c['Status']!=='resolved'), od=ST.visits.filter(v=>v['Report status']==='completed'&&v['Follow-up date']&&String(v['Follow-up date']).slice(0,10)<t&&!laterVisit(v));
+  const hrs=v=>Math.round((now-new Date(v['Recorded at']).getTime())/36e5);
+  const vrow=v=>'<tr onclick="visitDlg(\''+esc(v['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+ft(v['Visit at'])+'</td><td>'+vstat(v)+'</td></tr>';
+  $('admin').innerHTML='<h2>Hibba · administration</h2>'+
+   '<div class="box"><h3>Daily exception summary</h3><div class="kpis"><div><b>'+miss.length+'</b><span>Visits without notes</span></div><div><b>'+clo.length+'</b><span>Open clarification requests</span></div><div><b>'+fail.length+'</b><span>Failed Odoo updates</span></div><div><b>'+od.length+'</b><span>Overdue follow-ups</span></div></div>'+
+   '<table><tr><th>Retailer</th><th>RDC</th><th>Visit</th><th>Missing</th><th>Outstanding</th><th>Status</th></tr>'+miss.map(v=>'<tr onclick="visitDlg(\''+esc(v['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+ft(v['Visit at'])+'</td><td>Outcome, notes</td><td>'+hrs(v)+' h</td><td>'+vstat(v)+'</td></tr>').join('')+fail.map(v=>vrow(v).replace('</tr>','')+'</tr>').join('')+'</table>'+
+   (clo.length?'<h3>Clarification requests</h3><table>'+clo.map(c=>'<tr onclick="visitDlg(\''+esc(c['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</td><td>'+esc(c['Status'])+'</td><td>'+esc(c['Message'])+'</td><td>'+esc(c['Response']||'')+'</td></tr>').join('')+'</table>':'')+
+   (od.length?'<h3>Overdue follow-ups</h3><table>'+od.map(v=>'<tr onclick="goRetailer(\''+esc(v['Retailer key'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+fd(v['Follow-up date'])+'</td><td>'+esc(v['Next action']||'')+'</td></tr>').join('')+'</table>':'')+
+   '<div class="hint" style="margin-top:6px">This shows visits that were recorded. It cannot detect a physical visit that was never recorded.</div></div>'+
+   '<div class="box"><h3>Activity</h3><div class="row"><label class="hint">From <input type="date" class="btn" id="aFrom" value="'+AF.from+'"></label><label class="hint">To <input type="date" class="btn" id="aTo" value="'+AF.to+'"></label>'+
+   '<button class="btn" onclick="AF.from=today();AF.to=today();renderAdmin()">Today</button><button class="btn" onclick="AF.from=addDays(-((new Date().getDay()+6)%7));AF.to=today();renderAdmin()">This week</button>'+
+   '<select class="btn" id="aRdc">'+[['ALL','All RDCs'],['D','Danyal'],['S2','Surinder'],['SH','Sharron']].map(([v,t])=>'<option value="'+v+'"'+(AF.rdc===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
+   '<select class="btn" id="aSt">'+[['all','Any status'],['notes','Notes outstanding'],['done','Completed'],['await','Awaiting Odoo'],['synced','Updated in Odoo'],['failed','Failed sync']].map(([v,t])=>'<option value="'+v+'"'+(AF.st===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
+   '<input class="btn" id="aQ" placeholder="Retailer" value="'+esc(AF.q)+'"></div>'+
+   '<div style="overflow:auto"><table><tr><th></th>'+ks.map(k=>'<th>'+NAME[k]+'</th>').join('')+'<th>Total</th></tr>'+H.map((h,i)=>'<tr><td>'+h+'</td>'+ks.map(k=>'<td>'+row(k)[i]+'</td>').join('')+'<td><b>'+row('ALL')[i]+'</b></td></tr>').join('')+'</table></div>'+
+   '<h3>Outcomes</h3>'+(Object.keys(outc).length?Object.entries(outc).map(([k,n])=>esc(k)+': <b>'+n+'</b>').join(' · '):'<span class="hint">None in this period</span>')+
+   '<h3>Visits</h3><div style="overflow:auto"><table><tr><th>Retailer</th><th>RDC</th><th>Visit</th><th>Status</th></tr>'+vs.slice().sort((a,b)=>String(b['Visit at']).localeCompare(String(a['Visit at']))).map(vrow).join('')+'</table></div></div>'+
+   (ME.role==='management'?'<div class="box"><h3>Settings</h3><label class="hint">Inactivity threshold (days) <input type="number" class="btn" id="inDays" value="'+D.config.INACTIVE_DAYS+'" min="14" max="730" style="width:90px"></label> <button class="btn" onclick="act(\'setConfig\',{key:\'INACTIVE_DAYS\',value:$(\'inDays\').value},\'Saved: takes effect on next load\')">Save</button><div class="hint">Odoo write-back: '+esc(D.config.WRITEBACK)+'</div></div>':'')+
+   '<div class="box"><h3>Audit history (latest)</h3><div style="overflow:auto;max-height:300px"><table><tr><th>When</th><th>Visit</th><th>By</th><th>Action</th><th>Change</th></tr>'+(ST.audit||[]).slice().reverse().slice(0,150).map(a=>'<tr><td>'+ft(a['At'])+'</td><td>'+esc(a['Visit ID'])+'</td><td>'+esc(a['By'])+'</td><td>'+esc(a['Action'])+'</td><td>'+esc(a['Field'])+(a['Old value']?': '+esc(a['Old value'])+' → ':' ')+esc(a['New value'])+(a['Reason']?' ('+esc(a['Reason'])+')':'')+'</td></tr>').join('')+'</table></div></div>';
+  ['aFrom','aTo','aRdc','aSt'].forEach(id=>$(id).onchange=()=>{ AF.from=$('aFrom').value; AF.to=$('aTo').value; AF.rdc=$('aRdc').value; AF.st=$('aSt').value; renderAdmin(); });
+  $('aQ').onchange=()=>{ AF.q=$('aQ').value; renderAdmin(); }; }
+/* ---------- misc ---------- */
+function showView(v){ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(v==='vMap') setTimeout(()=>map.invalidateSize(),50); }
+function bind(){ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.v)); $('q').oninput=e=>search(e.target.value); $('fbtn').onclick=filters; $('qretry').onclick=flush;
+  if(window.innerWidth>820) $('legend').open=true; }
+async function renderUsers(){ let r; try{ r=await call('listUsers'); }catch(e){ return; }
+  let box=$('usersBox'); if(!box){ box=document.createElement('div'); box.id='usersBox'; $('admin').appendChild(box); }
+  box.innerHTML='<h3>Users and passwords (management only)</h3><p class="hint">Switch someone off by setting Active to FALSE in the Users sheet; it takes effect on their next tap. Setting a password signs that person out everywhere.</p><table class="t"><tr><th>Name</th><th>Username</th><th>Role</th><th>Active</th><th>Password</th><th>Set new password</th></tr>'+
+   r.users.map((u,i)=>'<tr><td>'+esc(u.name)+'</td><td>'+esc(u.email)+'</td><td>'+esc(u.role)+(u.rdc?' · '+esc(NAME[u.rdc]||u.rdc):'')+'</td><td>'+(u.active?'Yes':'<b>No</b>')+'</td><td>'+(u.hasPassword?'Set':'<b>Not set</b>')+'</td><td><input type="password" autocomplete="new-password" id="np'+i+'" placeholder="10+ characters" style="width:140px"> <button class="btn" onclick="setPw('+i+')">Set</button></td></tr>').join('')+'</table>';
+  box._users=r.users; }
+async function setPw(i){ const u=$('usersBox')._users[i], el=$('np'+i), pw=el.value; if(pw.length<10){ toast('Use at least 10 characters'); return; }
+  try{ await call('setPassword',{email:u.email,password:pw}); el.value=''; toast('Password set for '+u.name); renderUsers(); }catch(e){ toast(e.message,5000); } }
+const _renderAdmin=renderAdmin; renderAdmin=function(){ _renderAdmin(); if(ME&&ME.role==='management') renderUsers(); };
+bindLogin(); start();
+</script>
+</body>
+</html>
