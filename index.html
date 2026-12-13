@@ -185,7 +185,7 @@ async function start(){
 function bucket(d){ const k=D.alloc[d]||'U'; return k==='MAN'?'U':k; }
 function initMap(){
   map=L.map('map',{zoomControl:true,minZoom:6,maxZoom:18}).setView([53.75,-1.6],8);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'origin',attribution:'© OpenStreetMap contributors'}).addTo(map);
   const cv=L.canvas({padding:.3}), pane=map.createPane('terr'); pane.style.zIndex=350; pane.style.pointerEvents='none';
   Object.entries(GEO.polys).forEach(([d,r])=>{ const k=bucket(d); polys[d]=L.polygon(r,{renderer:cv,pane:'terr',interactive:false,stroke:false,fillColor:COL[k],fillOpacity:k==='U'?0.06:0.2}).addTo(map);
     let a=90,b=180,c=-90,e=-180; r.forEach(x=>x.forEach(([y,z])=>{a=Math.min(a,y);c=Math.max(c,y);b=Math.min(b,z);e=Math.max(e,z);})); BB[d]=[a,b,c,e]; });
