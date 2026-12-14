@@ -203,6 +203,7 @@ async function start(){
   D.outlets.forEach(o=>byK[o.k]=o);
   initMap(); bind(); renderDay(); if(ME.admin) renderAdmin(); queueBar(); flush();
   $('veil').style.display='none';
+  if(location.hash==='#admin'&&ME.admin) showView('vAdmin');   // the daily summary email links straight to the work queue
   setInterval(flush,30000); window.addEventListener('online',flush);
   setInterval(()=>call('state').then(r=>{ ST=r; refreshAll(); }).catch(()=>{}),120000);
 }
@@ -262,9 +263,9 @@ function pass(o){ const f=o.f,b=o.b;
   return true; }
 function icon(o){ const st=status(o), sd=!isRet(o), ring=(o.f&2)&&st!=='blue', od=overdue(o.k), fu=!od&&openFollow(o.k).length>0, mn=missingNotes(o.k);
   return L.divIcon({className:'rdi',html:'<span class="rd'+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
-function drawMarkers(){ clearGroup(); cl.clearLayers(); const ms=[]; MK={};
+function drawMarkers(){ const keep=GKS; clearGroup(); cl.clearLayers(); const ms=[]; MK={};
   D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false,k:o.k}); m.on('click',e=>{ L.DomEvent.stop(e); openRetailer(o); }); ms.push(m); MK[o.k]=m; });
-  cl.addLayers(ms); }
+  cl.addLayers(ms); if(keep) drawGroup(keep.map(k=>byK[k]).filter(o=>o&&o.la!=null&&MK[o.k])); }
 /* ---------- day plan: up to 8 stops on this phone, numbered in visiting order ---------- */
 function PKEY(){ return 'rdcPlan_'+(ME&&ME.email||''); }
 function PLAN(){ return LSget(PKEY(),[]).filter(k=>byK[k]&&byK[k].la!=null); }
@@ -292,11 +293,11 @@ function vstat(v){ if(v._local) return '<span class="vs local">Saved on this pho
   if(v['Report status']==='notes_outstanding') return '<span class="vs notes">Visit recorded – notes outstanding</span>';
   const s=v['Odoo sync']; if(s==='synced') return '<span class="vs ok">'+(/manually/.test(v['Sync detail']||'')?'Entered in Odoo by Hibba':'Successfully updated in Odoo')+'</span>'; if(s==='failed') return '<span class="vs fail">Synchronisation failed – action required</span>';
   return '<span class="vs await">Report completed · saved – awaiting Odoo synchronisation</span>'; }
-let CLB=null, LIST=null, MK={}, HL=null, plan=null, grp=null, GOUT=[];
+let CLB=null, LIST=null, MK={}, HL=null, plan=null, grp=null, GOUT=[], GKS=null;
 // The group the RDC opened: a ring at each retailer's true position, joined by a dotted line (nearest next
 // retailer each time) so separate addresses in the group are visible together. A visual aid only: not a road
 // route and not the day plan. Cleared when the panel closes or another group or area is opened.
-function drawGroup(os){ if(!grp) return; clearGroup(); if(os.length<2||os.length>60) return;
+function drawGroup(os){ if(!grp) return; clearGroup(); if(os.length<2||os.length>60) return; GKS=os.map(o=>o.k);
   // each retailer of the opened group at its own address is shown as its own pin (taken out of the grouping
   // while the group is open); retailers sharing one address stay together and spread out when tapped
   const at={}; os.forEach(o=>{ const q=o.la.toFixed(5)+','+o.ln.toFixed(5); at[q]=(at[q]||0)+1; });
@@ -305,7 +306,7 @@ function drawGroup(os){ if(!grp) return; clearGroup(); if(os.length<2||os.length
   while(left.length){ const p=path[path.length-1]; let bi=0,bd=1e9; left.forEach((o,i)=>{ const d=(o.la-p.la)**2+((o.ln-p.ln)*.6)**2; if(d<bd){bd=d;bi=i;} }); path.push(left.splice(bi,1)[0]); }
   L.polyline(path.map(o=>[o.la,o.ln]),{color:'#334155',weight:2.5,opacity:.85,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(grp);
   path.forEach(o=>L.circleMarker([o.la,o.ln],{radius:11,color:'#334155',weight:2,fill:false,interactive:false}).addTo(grp)); }
-function clearGroup(){ if(!grp) return; const back=GOUT; GOUT=[]; grp.clearLayers(); back.forEach(m=>cl.addLayer(m)); }
+function clearGroup(){ if(!grp) return; GKS=null; const back=GOUT; GOUT=[]; grp.clearLayers(); back.forEach(m=>cl.addLayer(m)); }
 function showCluster(ks,b,same){ CUR=null; CLB=b; LIST={ks:ks,b:b,same:same}; const os=ks.map(k=>byK[k]).filter(Boolean).sort((a,b)=>a.n.localeCompare(b.n));
   panel('<h2><span>'+nf(os.length)+' retailers here</span></h2>'+(same?'<div class="hint">These retailers share one map position (the same postcode), so the pins are spread out with lines to that point. Pick one below or tap a spread pin.</div>':'')+'<div class="list">'+
     os.slice(0,400).map(o=>'<button id="li_'+o.k+'" onclick="openRetailer(byK[\''+o.k+'\'],1)"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+esc(o.t||'')+' · '+esc(NAME[o.own]||'')+'</span></button>').join('')+'</div>'+(os.length>400?'<div class="hint">First 400 shown: zoom in to see the rest.</div>':'')); }
@@ -463,7 +464,7 @@ function renderDay(){ const rdc=ME.rdc||($('dayRdc')&&$('dayRdc').value)||'D';
 /* ---------- admin ---------- */
 let AF={from:addDays(-((new Date().getDay()+6)%7)),to:today(),rdc:'ALL',st:'all',q:''};
 function renderAdmin(){ const inR=v=>{const d=String(v['Visit at']).slice(0,10);return d>=AF.from&&d<=AF.to;};
-  const vs=ST.visits.filter(v=>inR(v)&&(AF.rdc==='ALL'||v['RDC']===AF.rdc)&&(!AF.q||String(v['Retailer']).toLowerCase().includes(AF.q.toLowerCase()))&&(AF.st==='all'||(AF.st==='notes'&&v['Report status']==='notes_outstanding')||(AF.st==='done'&&v['Report status']==='completed')||(AF.st==='failed'&&v['Odoo sync']==='failed')||(AF.st==='await'&&v['Report status']==='completed'&&v['Odoo sync']==='awaiting')||(AF.st==='synced'&&v['Odoo sync']==='synced')));
+  const vs=ST.visits.filter(v=>inR(v)&&(AF.rdc==='ALL'||v['RDC']===AF.rdc)&&(!AF.q||String(v['Retailer']).toLowerCase().includes(AF.q.toLowerCase()))&&(AF.st==='all'||(AF.st==='notes'&&v['Report status']==='notes_outstanding')||(AF.st==='done'&&v['Report status']==='completed')||(AF.st==='failed'&&v['Odoo sync']==='failed')||(AF.st==='await'&&v['Report status']==='completed'&&v['Odoo sync']==='awaiting')||(AF.st==='synced'&&v['Odoo sync']==='synced')||(AF.st==='clar'&&ST.clarifications.some(c=>c['Visit ID']===v['Visit ID']&&c['Status']!=='resolved'))));
   const t=today(), now=Date.now();
   const row=k=>{ const a=vs.filter(v=>k==='ALL'||v['RDC']===k), uniq=new Set(a.map(v=>v['Retailer key'])).size;
     const first={}; ST.visits.slice().sort((x,y)=>String(x['Visit at']).localeCompare(String(y['Visit at']))).forEach(v=>{ if(!first[v['Retailer key']]) first[v['Retailer key']]=v['Visit ID']; });
@@ -475,19 +476,20 @@ function renderAdmin(){ const inR=v=>{const d=String(v['Visit at']).slice(0,10);
   const ks=['D','S2','SH'];
   const outc={}; vs.forEach(v=>{ if(v['Outcome']) outc[v['Outcome']]=(outc[v['Outcome']]||0)+1; });
   const miss=ST.visits.filter(v=>v['Report status']==='notes_outstanding'), fail=ST.visits.filter(v=>v['Odoo sync']==='failed');
-  const clo=ST.clarifications.filter(c=>c['Status']!=='resolved'), od=ST.visits.filter(v=>v['Report status']==='completed'&&v['Follow-up date']&&String(v['Follow-up date']).slice(0,10)<t&&!laterVisit(v));
+  const clo=ST.clarifications.filter(c=>c['Status']!=='resolved'), clv=new Set(clo.map(c=>c['Visit ID'])), awt=ST.visits.filter(v=>v['Report status']==='completed'&&v['Odoo sync']==='awaiting'&&!clv.has(v['Visit ID'])).sort((a,b)=>String(a['Visit at']).localeCompare(String(b['Visit at']))), od=ST.visits.filter(v=>v['Report status']==='completed'&&v['Follow-up date']&&String(v['Follow-up date']).slice(0,10)<t&&!laterVisit(v));
   const hrs=v=>Math.round((now-new Date(v['Recorded at']).getTime())/36e5);
   const vrow=v=>'<tr onclick="visitDlg(\''+esc(v['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+ft(v['Visit at'])+'</td><td>'+vstat(v)+'</td></tr>';
   $('admin').innerHTML='<h2>Hibba · administration</h2>'+
-   '<div class="box"><h3>Daily exception summary</h3><div class="kpis"><div><b>'+miss.length+'</b><span>Visits without notes</span></div><div><b>'+clo.length+'</b><span>Open clarification requests</span></div><div><b>'+fail.length+'</b><span>Failed Odoo updates</span></div><div><b>'+od.length+'</b><span>Overdue follow-ups</span></div></div>'+
+   '<div class="box"><h3>Work queue (all dates: items stay here until done)</h3><div class="kpis"><div><b>'+awt.length+'</b><span>Awaiting Odoo entry</span></div><div><b>'+miss.length+'</b><span>Visits without notes</span></div><div><b>'+clo.length+'</b><span>Open clarification requests</span></div><div><b>'+fail.length+'</b><span>Failed Odoo updates</span></div><div><b>'+od.length+'</b><span>Overdue follow-ups</span></div></div>'+
    '<table><tr><th>Retailer</th><th>RDC</th><th>Visit</th><th>Missing</th><th>Outstanding</th><th>Status</th></tr>'+miss.map(v=>'<tr onclick="visitDlg(\''+esc(v['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+ft(v['Visit at'])+'</td><td>Outcome, notes</td><td>'+hrs(v)+' h</td><td>'+vstat(v)+'</td></tr>').join('')+fail.map(v=>vrow(v).replace('</tr>','')+'</tr>').join('')+'</table>'+
-   (clo.length?'<h3>Clarification requests</h3><table>'+clo.map(c=>'<tr onclick="visitDlg(\''+esc(c['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</td><td>'+esc(c['Status'])+'</td><td>'+esc(c['Message'])+'</td><td>'+esc(c['Response']||'')+'</td></tr>').join('')+'</table>':'')+
+   (awt.length?'<h3>Awaiting Odoo entry</h3><table>'+awt.map(vrow).join('')+'</table>':'')+
+   (clo.length?'<h3>Requiring clarification</h3><table>'+clo.map(c=>'<tr onclick="visitDlg(\''+esc(c['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</td><td>'+esc(c['Status'])+'</td><td>'+esc(c['Message'])+'</td><td>'+esc(c['Response']||'')+'</td></tr>').join('')+'</table>':'')+
    (od.length?'<h3>Overdue follow-ups</h3><table>'+od.map(v=>'<tr onclick="goRetailer(\''+esc(v['Retailer key'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+fd(v['Follow-up date'])+'</td><td>'+esc(v['Next action']||'')+'</td></tr>').join('')+'</table>':'')+
    '<div class="hint" style="margin-top:6px">This shows visits that were recorded. It cannot detect a physical visit that was never recorded.</div></div>'+
    '<div class="box"><h3>Activity</h3><div class="row"><label class="hint">From <input type="date" class="btn" id="aFrom" value="'+AF.from+'"></label><label class="hint">To <input type="date" class="btn" id="aTo" value="'+AF.to+'"></label>'+
    '<button class="btn" onclick="AF.from=today();AF.to=today();renderAdmin()">Today</button><button class="btn" onclick="AF.from=addDays(-((new Date().getDay()+6)%7));AF.to=today();renderAdmin()">This week</button><button class="btn" onclick="AF.from=today().slice(0,8)+\'01\';AF.to=today();renderAdmin()">This month</button>'+
    '<select class="btn" id="aRdc">'+[['ALL','All RDCs'],['D','Danyal'],['S2','Surinder'],['SH','Sharron']].map(([v,t])=>'<option value="'+v+'"'+(AF.rdc===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
-   '<select class="btn" id="aSt">'+[['all','Any status'],['notes','Notes outstanding'],['done','Completed'],['await','Awaiting Odoo'],['synced','Updated in Odoo'],['failed','Failed sync']].map(([v,t])=>'<option value="'+v+'"'+(AF.st===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
+   '<select class="btn" id="aSt">'+[['all','Any status'],['notes','Notes outstanding'],['done','Completed'],['await','Awaiting Odoo entry'],['clar','Requiring clarification'],['synced','Entered in Odoo'],['failed','Failed sync']].map(([v,t])=>'<option value="'+v+'"'+(AF.st===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
    '<input class="btn" id="aQ" placeholder="Retailer" value="'+esc(AF.q)+'"></div>'+
    '<div style="overflow:auto"><table><tr><th></th>'+ks.map(k=>'<th>'+NAME[k]+'</th>').join('')+'<th>Total</th></tr>'+H.map((h,i)=>'<tr><td>'+h+'</td>'+ks.map(k=>'<td>'+row(k)[i]+'</td>').join('')+'<td><b>'+row('ALL')[i]+'</b></td></tr>').join('')+'</table></div>'+
    repOdoo(ks)+'<h3>Outcomes</h3>'+(Object.keys(outc).length?Object.entries(outc).map(([k,n])=>esc(k)+': <b>'+n+'</b>').join(' · '):'<span class="hint">None in this period</span>')+
