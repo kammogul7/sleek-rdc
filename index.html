@@ -231,7 +231,7 @@ function initMap(){
     if(same||map.getZoom()>=map.getMaxZoom()||map.getBoundsZoom(b,false,L.point(60,60))<=map.getZoom()) c.spiderfy();
     else { c.zoomToBounds({padding:[60,60],maxZoom:17});
       // a local group that is still one circle after zooming (pins too close to separate) opens straight away
-      map.once('moveend',()=>setTimeout(()=>{ const ps=new Set(ms.map(m=>cl.getVisibleParent(m)));
+      map.once('moveend',()=>setTimeout(()=>{ const ps=new Set(ms.filter(m=>cl.hasLayer(m)).map(m=>cl.getVisibleParent(m)));
         if(ps.size===1){ const p=[...ps][0]; if(p&&p.spiderfy&&p!==ms[0]) p.spiderfy(); } },350)); }
     showCluster(c.getAllChildMarkers().map(m=>m.options.k),b,same);
     if(!same) drawGroup(ms.map(m=>byK[m.options.k]).filter(o=>o&&o.la!=null)); });
@@ -262,7 +262,7 @@ function pass(o){ const f=o.f,b=o.b;
   return true; }
 function icon(o){ const st=status(o), sd=!isRet(o), ring=(o.f&2)&&st!=='blue', od=overdue(o.k), fu=!od&&openFollow(o.k).length>0, mn=missingNotes(o.k);
   return L.divIcon({className:'rdi',html:'<span class="rd'+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
-function drawMarkers(){ cl.clearLayers(); const ms=[]; MK={};
+function drawMarkers(){ clearGroup(); cl.clearLayers(); const ms=[]; MK={};
   D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false,k:o.k}); m.on('click',e=>{ L.DomEvent.stop(e); openRetailer(o); }); ms.push(m); MK[o.k]=m; });
   cl.addLayers(ms); }
 /* ---------- day plan: up to 8 stops on this phone, numbered in visiting order ---------- */
@@ -292,16 +292,20 @@ function vstat(v){ if(v._local) return '<span class="vs local">Saved on this pho
   if(v['Report status']==='notes_outstanding') return '<span class="vs notes">Visit recorded – notes outstanding</span>';
   const s=v['Odoo sync']; if(s==='synced') return '<span class="vs ok">'+(/manually/.test(v['Sync detail']||'')?'Entered in Odoo by Hibba':'Successfully updated in Odoo')+'</span>'; if(s==='failed') return '<span class="vs fail">Synchronisation failed – action required</span>';
   return '<span class="vs await">Report completed · saved – awaiting Odoo synchronisation</span>'; }
-let CLB=null, LIST=null, MK={}, HL=null, plan=null, grp=null;
+let CLB=null, LIST=null, MK={}, HL=null, plan=null, grp=null, GOUT=[];
 // The group the RDC opened: a ring at each retailer's true position, joined by a dotted line (nearest next
 // retailer each time) so separate addresses in the group are visible together. A visual aid only: not a road
 // route and not the day plan. Cleared when the panel closes or another group or area is opened.
-function drawGroup(os){ if(!grp) return; grp.clearLayers(); if(os.length<2||os.length>60) return;
+function drawGroup(os){ if(!grp) return; clearGroup(); if(os.length<2||os.length>60) return;
+  // each retailer of the opened group at its own address is shown as its own pin (taken out of the grouping
+  // while the group is open); retailers sharing one address stay together and spread out when tapped
+  const at={}; os.forEach(o=>{ const q=o.la.toFixed(5)+','+o.ln.toFixed(5); at[q]=(at[q]||0)+1; });
+  os.forEach(o=>{ const m=MK[o.k]; if(m&&at[o.la.toFixed(5)+','+o.ln.toFixed(5)]===1&&cl.hasLayer(m)){ cl.removeLayer(m); m.addTo(grp); GOUT.push(m); } });
   const left=os.slice().sort((a,b)=>a.ln-b.ln), path=[left.shift()];
   while(left.length){ const p=path[path.length-1]; let bi=0,bd=1e9; left.forEach((o,i)=>{ const d=(o.la-p.la)**2+((o.ln-p.ln)*.6)**2; if(d<bd){bd=d;bi=i;} }); path.push(left.splice(bi,1)[0]); }
   L.polyline(path.map(o=>[o.la,o.ln]),{color:'#334155',weight:2.5,opacity:.85,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(grp);
   path.forEach(o=>L.circleMarker([o.la,o.ln],{radius:11,color:'#334155',weight:2,fill:false,interactive:false}).addTo(grp)); }
-function clearGroup(){ if(grp) grp.clearLayers(); }
+function clearGroup(){ if(!grp) return; const back=GOUT; GOUT=[]; grp.clearLayers(); back.forEach(m=>cl.addLayer(m)); }
 function showCluster(ks,b,same){ CUR=null; CLB=b; LIST={ks:ks,b:b,same:same}; const os=ks.map(k=>byK[k]).filter(Boolean).sort((a,b)=>a.n.localeCompare(b.n));
   panel('<h2><span>'+nf(os.length)+' retailers here</span></h2>'+(same?'<div class="hint">These retailers share one map position (the same postcode), so the pins are spread out with lines to that point. Pick one below or tap a spread pin.</div>':'')+'<div class="list">'+
     os.slice(0,400).map(o=>'<button id="li_'+o.k+'" onclick="openRetailer(byK[\''+o.k+'\'],1)"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+esc(o.t||'')+' · '+esc(NAME[o.own]||'')+'</span></button>').join('')+'</div>'+(os.length>400?'<div class="hint">First 400 shown: zoom in to see the rest.</div>':'')); }
