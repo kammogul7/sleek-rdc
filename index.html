@@ -123,8 +123,9 @@ dialog{border:0;border-radius:14px;max-width:min(560px,94vw);width:100%;padding:
         <div class="li"><span class="rd od" style="background:#9ca3af;position:relative"></span>Overdue</div>
         <div class="li"><span class="rd" style="background:#9ca3af;position:relative"><i class="mn">!</i></span>Notes missing</div>
         <div class="li"><svg width="16" height="12"><line x1="1" y1="11" x2="15" y2="1" stroke="#1c1917" stroke-width="1.5"/></svg>Shared address</div>
+        <div class="li"><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" stroke="#334155" stroke-width="2.5" stroke-dasharray="1 4" stroke-linecap="round"/></svg>Group opened</div>
         </div>
-        <div class="lgt">Thin lines join pins spread out from one address to its true position. Shading: <span style="color:var(--D)">■</span> Danyal <span style="color:var(--S2)">■</span> Surinder <span style="color:var(--SH)">■</span> Sharron</div>
+        <div class="lgt">Thin solid lines: pins spread out from one address. Dotted line with rings: the retailers in the group you tapped, at their real addresses (not a road route). Shading: <span style="color:var(--D)">■</span> Danyal <span style="color:var(--S2)">■</span> Surinder <span style="color:var(--SH)">■</span> Sharron</div>
       </details>
     </div>
     <div id="panel"><div class="grab"></div><div id="pbody"></div></div>
@@ -228,11 +229,13 @@ function initMap(){
   cl.on('clusterclick',e=>{ const c=e.layer, b=c.getBounds(), same=b.getNorthEast().distanceTo(b.getSouthWest())<5;
     const ms=c.getAllChildMarkers();
     if(same||map.getZoom()>=map.getMaxZoom()||map.getBoundsZoom(b,false,L.point(60,60))<=map.getZoom()) c.spiderfy();
-    else { c.zoomToBounds({padding:[60,60]});
+    else { c.zoomToBounds({padding:[60,60],maxZoom:17});
       // a local group that is still one circle after zooming (pins too close to separate) opens straight away
       map.once('moveend',()=>setTimeout(()=>{ const ps=new Set(ms.map(m=>cl.getVisibleParent(m)));
         if(ps.size===1){ const p=[...ps][0]; if(p&&p.spiderfy&&p!==ms[0]) p.spiderfy(); } },350)); }
-    showCluster(c.getAllChildMarkers().map(m=>m.options.k),b,same); });
+    showCluster(c.getAllChildMarkers().map(m=>m.options.k),b,same);
+    if(!same) drawGroup(ms.map(m=>byK[m.options.k]).filter(o=>o&&o.la!=null)); });
+  grp=L.layerGroup().addTo(map);
   plan=L.layerGroup().addTo(map); drawPlan();
   map.addLayer(cl); drawMarkers();
   if(ME.rdc&&!ME.admin){ const bb=L.latLngBounds([]); Object.keys(polys).filter(d=>bucket(d)===ME.rdc).forEach(d=>bb.extend(polys[d].getBounds())); if(bb.isValid()) map.fitBounds(bb,{padding:[10,10]}); }
@@ -282,18 +285,27 @@ function planBox(){ const a=PLAN().map(k=>byK[k]);
 function confirmClear(){ return PLAN().length<2||window.confirm('Clear all stops from today\'s plan?'); }
 /* ---------- panel ---------- */
 function panel(h){ $('pbody').innerHTML='<div class="row" style="justify-content:flex-end"><button class="btn closep" onclick="closePanel()">Close</button></div>'+h; $('panel').classList.add('open'); $('panel').scrollTop=0; }
-function closePanel(){ $('panel').classList.remove('open'); CUR=null; if(HL){ HL.remove(); HL=null; } }
+function closePanel(){ $('panel').classList.remove('open'); CUR=null; if(HL){ HL.remove(); HL=null; } clearGroup(); }
 function pill(k){ return '<span class="pill" style="background:'+COL[k]+'">'+esc(NAME[k])+'</span>'; }
 function canAct(o){ return ME.admin||o.own===ME.rdc; }
 function vstat(v){ if(v._local) return '<span class="vs local">Saved on this phone – sending</span>';
   if(v['Report status']==='notes_outstanding') return '<span class="vs notes">Visit recorded – notes outstanding</span>';
   const s=v['Odoo sync']; if(s==='synced') return '<span class="vs ok">'+(/manually/.test(v['Sync detail']||'')?'Entered in Odoo by Hibba':'Successfully updated in Odoo')+'</span>'; if(s==='failed') return '<span class="vs fail">Synchronisation failed – action required</span>';
   return '<span class="vs await">Report completed · saved – awaiting Odoo synchronisation</span>'; }
-let CLB=null, LIST=null, MK={}, HL=null, plan=null;
+let CLB=null, LIST=null, MK={}, HL=null, plan=null, grp=null;
+// The group the RDC opened: a ring at each retailer's true position, joined by a dotted line (nearest next
+// retailer each time) so separate addresses in the group are visible together. A visual aid only: not a road
+// route and not the day plan. Cleared when the panel closes or another group or area is opened.
+function drawGroup(os){ if(!grp) return; grp.clearLayers(); if(os.length<2||os.length>60) return;
+  const left=os.slice().sort((a,b)=>a.ln-b.ln), path=[left.shift()];
+  while(left.length){ const p=path[path.length-1]; let bi=0,bd=1e9; left.forEach((o,i)=>{ const d=(o.la-p.la)**2+((o.ln-p.ln)*.6)**2; if(d<bd){bd=d;bi=i;} }); path.push(left.splice(bi,1)[0]); }
+  L.polyline(path.map(o=>[o.la,o.ln]),{color:'#334155',weight:2.5,opacity:.85,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(grp);
+  path.forEach(o=>L.circleMarker([o.la,o.ln],{radius:11,color:'#334155',weight:2,fill:false,interactive:false}).addTo(grp)); }
+function clearGroup(){ if(grp) grp.clearLayers(); }
 function showCluster(ks,b,same){ CUR=null; CLB=b; LIST={ks:ks,b:b,same:same}; const os=ks.map(k=>byK[k]).filter(Boolean).sort((a,b)=>a.n.localeCompare(b.n));
   panel('<h2><span>'+nf(os.length)+' retailers here</span></h2>'+(same?'<div class="hint">These retailers share one map position (the same postcode), so the pins are spread out with lines to that point. Pick one below or tap a spread pin.</div>':'')+'<div class="list">'+
     os.slice(0,400).map(o=>'<button id="li_'+o.k+'" onclick="openRetailer(byK[\''+o.k+'\'],1)"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+esc(o.t||'')+' · '+esc(NAME[o.own]||'')+'</span></button>').join('')+'</div>'+(os.length>400?'<div class="hint">First 400 shown: zoom in to see the rest.</div>':'')); }
-function showArea(d){ CUR=null; const t=D.d2t[d]||d, os=D.outlets.filter(o=>o.d===d).sort((a,b)=>(b.f&7)-(a.f&7)||a.n.localeCompare(b.n)), k=bucket(d);
+function showArea(d){ CUR=null; clearGroup(); const t=D.d2t[d]||d, os=D.outlets.filter(o=>o.d===d).sort((a,b)=>(b.f&7)-(a.f&7)||a.n.localeCompare(b.n)), k=bucket(d);
   const nol=os.filter(o=>o.la==null).length;
   panel('<h2><span>'+esc(t)+' · '+esc(d)+'</span>'+pill(k)+'</h2><div class="hint">'+nf(os.length)+' retailers'+(nol?' · '+nol+' without map coordinates (listed here)':'')+'</div><div class="list">'+
     os.map(o=>'<button onclick="openRetailer(byK[\''+o.k+'\'])"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+o.b.split('').map(x=>BS[x]).join('+')+(o.la==null?' · not on map':'')+' · '+esc(NAME[o.own])+'</span></button>').join('')+'</div>'); }
@@ -304,7 +316,7 @@ let CUR=null;
 function highlight(o,reveal){ if(HL){ HL.remove(); HL=null; } if(o.la==null) return;
   const put=()=>{ HL=L.circleMarker([o.la,o.ln],{radius:17,color:'#2563eb',weight:4,fill:false,interactive:false}).addTo(map); };
   const m=MK[o.k]; if(reveal&&m&&cl.hasLayer(m)) cl.zoomToShowLayer(m,put); else put(); }
-function openRetailer(o,fromList){ if(!o) return; CUR=o.k; highlight(o,!!fromList); const back=LIST&&LIST.ks.indexOf(o.k)>=0; const st=status(o), x=o.x, full=!!x, NA='<span class="na">Not recorded in Odoo</span>';
+function openRetailer(o,fromList){ if(!o) return; CUR=o.k; highlight(o,!!fromList); const back=LIST&&LIST.ks.indexOf(o.k)>=0; if(!back) clearGroup(); const st=status(o), x=o.x, full=!!x, NA='<span class="na">Not recorded in Odoo</span>';
   const pcs=full?x.pc:[], dest=o.la!=null&&o.loc==='P'?o.la+','+o.ln:(pcs[0]||'');
   const vs=visitsOf(o.k).sort((a,b)=>String(b['Visit at']).localeCompare(String(a['Visit at'])));
   const oc=full?(x.oc!=null?x.oc:(x.ords||[]).length):0, m2=full?(x.m2!=null?x.m2:(x.ords||[]).reduce((s,r)=>s+(+r[3]||0),0)):0;
