@@ -430,16 +430,17 @@ function renderAdmin(){ const inR=v=>{const d=String(v['Visit at']).slice(0,10);
   ['aFrom','aTo','aRdc','aSt'].forEach(id=>$(id).onchange=()=>{ AF.from=$('aFrom').value; AF.to=$('aTo').value; AF.rdc=$('aRdc').value; AF.st=$('aSt').value; renderAdmin(); });
   $('aQ').onchange=()=>{ AF.q=$('aQ').value; renderAdmin(); }; }
 function repOdoo(ks){ const R=D.rep; if(!R) return '';
-  const inP=d=>d&&d>=AF.from&&d<=AF.to, sel=k=>x=>k==='ALL'||x===k;
-  const col=k=>{ const os=R.orders.filter(o=>inP(o[0])&&sel(k)(o[2])), ds=R.disp.filter(x=>sel(k)(x[6]));
-    const nr=new Set(os.filter(o=>o[5]).map(o=>o[1])), rr=new Set(os.filter(o=>!o[5]&&!nr.has(o[1])).map(o=>o[1]));
-    const rack=ds.filter(x=>/Compact/.test(x[0])&&(inP(x[4])||(!x[4]&&inP(x[3])))).length;
-    return [rack,ds.filter(x=>/Premium/.test(x[0])&&inP(x[2])).length,ds.filter(x=>/Premium/.test(x[0])&&inP(x[4])).length,nr.size,rr.size,
-      nf2(os.reduce((s,o)=>s+o[4],0))+' m²','£'+nf2(os.reduce((s,o)=>s+o[3],0))]; };
-  const H=['Racks placed (compact stands delivered/installed)','Premium stands agreed','Premium stands installed','New ordering retailers (first order)','Repeat ordering retailers','Sales volume (flooring/panels)','Sales value ex VAT'];
+  const inP=d=>d&&d>=AF.from&&d<=AF.to, sel=k=>x=>k==='ALL'||x===k, g=(o,i)=>o.length>i?o[i]:0;
+  const col=k=>{ const os=R.orders.filter(o=>inP(o[0])&&sel(k)(o[2])), ds=R.disp.filter(x=>sel(k)(x[6])), po=os.filter(o=>g(o,7)>0);
+    const nr=new Set(po.filter(o=>o[5]).map(o=>o[1])), rr=new Set(po.filter(o=>!o[5]&&!nr.has(o[1])).map(o=>o[1]));
+    const rack=ds.filter(x=>/Rack|Compact/.test(x[0])), prem=ds.filter(x=>/Premium display stand$/.test(x[0]));
+    return [rack.filter(x=>inP(x[4])||(!x[4]&&inP(x[3]))).length, ds.filter(x=>/Premium/.test(x[0])&&x[1]==='Agreed'&&inP(x[2])).length, prem.filter(x=>inP(x[4])).length,
+      nr.size, rr.size, nf2(os.reduce((s,o)=>s+o[4],0))+' m²', '£'+nf2(os.reduce((s,o)=>s+g(o,7),0)), '£'+nf2(os.reduce((s,o)=>s+g(o,8),0)), '£'+nf2(os.reduce((s,o)=>s+g(o,9),0)),
+      rack.length, prem.length]; };
+  const H=['Racks placed','Premium stands agreed (stand ordered)','Premium stands installed','New ordering retailers (first product order)','Repeat ordering retailers','Flooring and wall panels (m²)','Flooring and wall panel sales ex VAT','Stand contributions ex VAT','Other sales ex VAT (accessories, services)','Rack sites in Odoo now (all dates)','Premium stands installed now (all dates)'];
   const cs=ks.map(col), tot=col('ALL');
   return '<h3>Results from Odoo (same dates)</h3><div style="overflow:auto"><table><tr><th></th>'+ks.map(k=>'<th>'+NAME[k]+'</th>').join('')+'<th>Team total</th></tr>'+H.map((h,i)=>'<tr><td>'+h+'</td>'+cs.map(c=>'<td>'+c[i]+'</td>').join('')+'<td><b>'+tot[i]+'</b></td></tr>').join('')+'</table></div>'+
-   '<div class="hint">Orders, displays and installations come only from Odoo (confirmed sales orders and display records), each counted once, credited to the retailer\'s assigned RDC; the team total also includes unallocated and protected accounts. Odoo data as of '+ft(D.asof)+'.</div>'; }
+   '<div class="hint">From Odoo only, each order and site counted once, credited to the retailer\'s assigned RDC; the team total also includes unallocated and protected accounts. A rack site is a retailer at the Display Installed stage without a premium stand, dated when it reached that stage. Odoo data as of '+ft(D.asof)+'.</div>'; }
 /* ---------- misc ---------- */
 function showView(v){ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(v==='vMap') setTimeout(()=>map.invalidateSize(),50); }
 function bind(){ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.v)); $('q').oninput=e=>search(e.target.value); $('fbtn').onclick=filters; $('qretry').onclick=flush;
