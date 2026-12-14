@@ -29,8 +29,15 @@ section{position:absolute;inset:0;display:none}section.on{display:block}
 .mapbar button{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 #qres{position:absolute;z-index:650;top:52px;left:56px;right:416px;max-height:50vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;display:none}
 #qres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1efec;background:#fff;padding:9px 11px;font:inherit}
-.legend{position:absolute;z-index:600;left:10px;bottom:22px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:12px}
-.legend summary{font-weight:700;cursor:pointer}.li{display:flex;align-items:center;gap:6px;margin-top:3px}
+.legend{position:absolute;z-index:600;left:10px;bottom:22px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:11.5px;line-height:1.25;max-width:270px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.legend summary{font-weight:700;cursor:pointer;list-style:none;font-size:12px}.legend summary::-webkit-details-marker{display:none}
+.legend summary::after{content:" ▸";font-weight:400}.legend[open] summary::after{content:" ▾"}
+.legend h4{margin:6px 0 1px;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#57534e}
+.li{display:flex;align-items:center;gap:6px;margin-top:2px}.lg2{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+.lgt{margin-top:5px;color:#57534e;font-size:10.5px}
+.mcl{background:none!important}.mcl div{margin:0!important;width:100%!important;height:100%!important;border-radius:50%!important;background:rgba(51,65,85,.88)!important;border:2px solid #fff;box-shadow:0 0 0 1px rgba(51,65,85,.5),0 1px 4px rgba(0,0,0,.3);box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.mcl span{color:#fff;font:700 12px/1 system-ui,sans-serif}
+.cls{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(51,65,85,.88);color:#fff;font:700 9px/1 sans-serif;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(51,65,85,.5);flex:none}
 .rd{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #1f2937;box-sizing:border-box}
 .rd.sd{width:10px;height:10px;border-width:1.5px}
 .rd.ring{box-shadow:0 0 0 2px #fff,0 0 0 4px #2563eb}
@@ -73,7 +80,7 @@ dialog{border:0;border-radius:14px;max-width:min(560px,94vw);width:100%;padding:
   #panel.open{display:block}
   .grab{width:44px;height:5px;border-radius:3px;background:#d6d3d1;margin:0 auto 8px}
   .mapbar{right:10px;left:52px;top:10px}#qres{right:10px;left:10px;top:56px}
-  .legend{bottom:12px;max-width:62vw}
+  .legend{bottom:12px;max-width:72vw;max-height:46vh;overflow:auto}
   .who{display:none}header b{font-size:14px}.tabs button{padding:6px 8px}
   dl{grid-template-columns:104px minmax(0,1fr)}
 }
@@ -98,18 +105,26 @@ dialog{border:0;border-radius:14px;max-width:min(560px,94vw);width:100%;padding:
     <div style="position:relative;min-height:0;height:100%"><div id="map"></div>
       <div class="mapbar"><input id="q" placeholder="Find a retailer, town or postcode district" autocomplete="off"><button id="fbtn">Filters</button></div>
       <div id="qres"></div>
-      <details class="legend" id="legend"><summary>Key</summary>
-        <div class="li"><span class="rd" style="background:#9ca3af"></span>Not yet visited</div>
-        <div class="li"><span class="rd" style="background:#f59e0b"></span>Visited, follow-up required</div>
+      <details class="legend" id="legend"><summary>Map key</summary>
+        <div class="li"><span class="cls" style="width:18px;height:18px">8</span><span class="cls" style="width:24px;height:24px">40</span><span>Grey circle = group of retailers; number = how many. Tap to open.</span></div>
+        <h4>Retailer colour</h4>
+        <div class="lg2">
+        <div class="li"><span class="rd" style="background:#9ca3af"></span>Not visited</div>
+        <div class="li"><span class="rd" style="background:#f59e0b"></span>Follow-up needed</div>
         <div class="li"><span class="rd" style="background:#2563eb"></span>Display installed</div>
-        <div class="li"><span class="rd" style="background:#16a34a"></span>Purchased in the last <span class="inact">90</span> days</div>
-        <div class="li"><span class="rd" style="background:#dc2626"></span>Previously purchasing, none in <span class="inact">90</span> days</div>
-        <div class="li"><span class="rd sd" style="background:#fff"></span>Small = Surface Depot trade</div>
-        <div class="li"><span class="rd ring" style="background:#16a34a"></span>Ring = also has a display</div>
-        <div class="li"><span class="rd fu" style="background:#9ca3af;position:relative"></span>Purple dot = follow-up due</div>
-        <div class="li"><span class="rd od" style="background:#9ca3af;position:relative"></span>Red dot = follow-up overdue</div>
-        <div class="li"><span class="rd" style="background:#9ca3af;position:relative"><i class="mn">!</i></span>&nbsp;Black ! = visit notes missing</div>
-        <div class="li hint">Shading = territory: <span style="color:var(--D)">■</span> Danyal <span style="color:var(--S2)">■</span> Surinder <span style="color:var(--SH)">■</span> Sharron</div>
+        <div class="li"><span class="rd" style="background:#16a34a"></span><span>Bought, <span class="inact">90</span> days</span></div>
+        <div class="li"><span class="rd" style="background:#dc2626"></span><span>No order <span class="inact">90</span>+ days</span></div>
+        </div>
+        <h4>Marks</h4>
+        <div class="lg2">
+        <div class="li"><span class="rd sd" style="background:#fff"></span>Surface Depot</div>
+        <div class="li"><span class="rd ring" style="background:#16a34a"></span>Has a display</div>
+        <div class="li"><span class="rd fu" style="background:#9ca3af;position:relative"></span>Follow-up due</div>
+        <div class="li"><span class="rd od" style="background:#9ca3af;position:relative"></span>Overdue</div>
+        <div class="li"><span class="rd" style="background:#9ca3af;position:relative"><i class="mn">!</i></span>Notes missing</div>
+        <div class="li"><svg width="16" height="12"><line x1="1" y1="11" x2="15" y2="1" stroke="#1c1917" stroke-width="1.5"/></svg>Shared address</div>
+        </div>
+        <div class="lgt">Thin lines join pins spread out from one address to its true position. Shading: <span style="color:var(--D)">■</span> Danyal <span style="color:var(--S2)">■</span> Surinder <span style="color:var(--SH)">■</span> Sharron</div>
       </details>
     </div>
     <div id="panel"><div class="grab"></div><div id="pbody"></div></div>
@@ -204,11 +219,19 @@ function initMap(){
     else if(b) L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#44403c',weight:.7,opacity:.45}).addTo(dl); });
   map.on('zoomend',()=>{ if(map.getZoom()>=10) dl.addTo(map); else dl.remove(); });
   cl=L.markerClusterGroup({maxClusterRadius:z=>z>=16?18:(z>=13?32:48),spiderfyOnMaxZoom:true,zoomToBoundsOnClick:false,showCoverageOnHover:false,chunkedLoading:true,
-    spiderfyDistanceMultiplier:1.6,spiderLegPolylineOptions:{weight:1.5,color:'#1c1917',opacity:.7}});
+    spiderfyDistanceMultiplier:1.6,spiderLegPolylineOptions:{weight:1.5,color:'#1c1917',opacity:.7},
+    // one neutral colour for every group; only the size (and the number) shows how many retailers it holds
+    iconCreateFunction:c=>{ const n=c.getChildCount(), z=n<10?30:n<50?36:n<200?44:52;
+      return L.divIcon({html:'<div><span>'+n+'</span></div>',className:'marker-cluster mcl',iconSize:L.point(z,z)}); }});
   // A cluster opens its list; it zooms in while that still separates pins, otherwise it spreads them out
   // ("spiderfy") with a line from each pin to its true position. Nothing is moved: positions stay as recorded.
   cl.on('clusterclick',e=>{ const c=e.layer, b=c.getBounds(), same=b.getNorthEast().distanceTo(b.getSouthWest())<5;
-    if(same||map.getZoom()>=map.getMaxZoom()||map.getBoundsZoom(b,false,L.point(60,60))<=map.getZoom()) c.spiderfy(); else c.zoomToBounds({padding:[60,60]});
+    const ms=c.getAllChildMarkers();
+    if(same||map.getZoom()>=map.getMaxZoom()||map.getBoundsZoom(b,false,L.point(60,60))<=map.getZoom()) c.spiderfy();
+    else { c.zoomToBounds({padding:[60,60]});
+      // a local group that is still one circle after zooming (pins too close to separate) opens straight away
+      map.once('moveend',()=>setTimeout(()=>{ const ps=new Set(ms.map(m=>cl.getVisibleParent(m)));
+        if(ps.size===1){ const p=[...ps][0]; if(p&&p.spiderfy&&p!==ms[0]) p.spiderfy(); } },350)); }
     showCluster(c.getAllChildMarkers().map(m=>m.options.k),b,same); });
   plan=L.layerGroup().addTo(map); drawPlan();
   map.addLayer(cl); drawMarkers();
