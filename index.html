@@ -203,8 +203,14 @@ function initMap(){
     if(ka!==kb&&(ka!=='U'||kb!=='U')&&kb!=='X') L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#111',weight:2.4,opacity:.75}).addTo(lines);
     else if(b) L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#44403c',weight:.7,opacity:.45}).addTo(dl); });
   map.on('zoomend',()=>{ if(map.getZoom()>=10) dl.addTo(map); else dl.remove(); });
-  cl=L.markerClusterGroup({maxClusterRadius:48,disableClusteringAtZoom:15,spiderfyOnMaxZoom:false,zoomToBoundsOnClick:false,showCoverageOnHover:false,chunkedLoading:true});
-  cl.on('clusterclick',e=>showCluster(e.layer.getAllChildMarkers().map(m=>m.options.k),e.layer.getBounds()));
+  cl=L.markerClusterGroup({maxClusterRadius:z=>z>=16?18:(z>=13?32:48),spiderfyOnMaxZoom:true,zoomToBoundsOnClick:false,showCoverageOnHover:false,chunkedLoading:true,
+    spiderfyDistanceMultiplier:1.6,spiderLegPolylineOptions:{weight:1.5,color:'#1c1917',opacity:.7}});
+  // A cluster opens its list; it zooms in while that still separates pins, otherwise it spreads them out
+  // ("spiderfy") with a line from each pin to its true position. Nothing is moved: positions stay as recorded.
+  cl.on('clusterclick',e=>{ const c=e.layer, b=c.getBounds(), same=b.getNorthEast().distanceTo(b.getSouthWest())<5;
+    if(same||map.getZoom()>=map.getMaxZoom()||map.getBoundsZoom(b,false,L.point(60,60))<=map.getZoom()) c.spiderfy(); else c.zoomToBounds({padding:[60,60]});
+    showCluster(c.getAllChildMarkers().map(m=>m.options.k),b,same); });
+  plan=L.layerGroup().addTo(map); drawPlan();
   map.addLayer(cl); drawMarkers();
   if(ME.rdc&&!ME.admin){ const bb=L.latLngBounds([]); Object.keys(polys).filter(d=>bucket(d)===ME.rdc).forEach(d=>bb.extend(polys[d].getBounds())); if(bb.isValid()) map.fitBounds(bb,{padding:[10,10]}); }
 }
@@ -230,22 +236,40 @@ function pass(o){ const f=o.f,b=o.b;
   return true; }
 function icon(o){ const st=status(o), sd=!isRet(o), ring=(o.f&2)&&st!=='blue', od=overdue(o.k), fu=!od&&openFollow(o.k).length>0, mn=missingNotes(o.k);
   return L.divIcon({className:'rdi',html:'<span class="rd'+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
-function drawMarkers(){ cl.clearLayers(); const ms=[];
-  D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false,k:o.k}); m.on('click',e=>{ L.DomEvent.stop(e); openRetailer(o); }); ms.push(m); });
+function drawMarkers(){ cl.clearLayers(); const ms=[]; MK={};
+  D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false,k:o.k}); m.on('click',e=>{ L.DomEvent.stop(e); openRetailer(o); }); ms.push(m); MK[o.k]=m; });
   cl.addLayers(ms); }
+/* ---------- day plan: up to 8 stops on this phone, numbered in visiting order ---------- */
+function PKEY(){ return 'rdcPlan_'+(ME&&ME.email||''); }
+function PLAN(){ return LSget(PKEY(),[]).filter(k=>byK[k]&&byK[k].la!=null); }
+function setPlan(a){ LSset(PKEY(),a); drawPlan(); if($('vDay').classList.contains('on')) renderDay(); }
+function togglePlan(k){ const a=PLAN(), i=a.indexOf(k); if(i>=0) a.splice(i,1); else { if(a.length>=8){ toast('The day plan holds 8 stops'); return; } a.push(k); } setPlan(a); if(CUR===k) openRetailer(byK[k]); }
+function movePlan(i,d){ const a=PLAN(), j=i+d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setPlan(a); }
+function drawPlan(){ if(!plan) return; plan.clearLayers(); const a=PLAN().map(k=>byK[k]); if(!a.length) return;
+  if(a.length>1) L.polyline(a.map(o=>[o.la,o.ln]),{color:'#7c3aed',weight:3,opacity:.8,dashArray:'6 8',interactive:false}).addTo(plan);
+  a.forEach((o,i)=>L.marker([o.la,o.ln],{zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div style="background:#7c3aed;color:#fff;border:2px solid #fff;border-radius:50%;width:24px;height:24px;line-height:20px;text-align:center;font:700 13px sans-serif;box-shadow:0 1px 4px #0006">'+(i+1)+'</div>',iconSize:[24,24],iconAnchor:[12,12]})}).on('click',()=>openRetailer(o)).addTo(plan)); }
+function planRoute(){ const a=PLAN().map(k=>byK[k]); if(!a.length) return '';
+  const p=o=>o.la+','+o.ln, last=a[a.length-1];
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(p(last))+(a.length>1?'&waypoints='+encodeURIComponent(a.slice(0,-1).map(p).join('|')):''); }
+function planBox(){ const a=PLAN().map(k=>byK[k]);
+  return '<div class="box"><h3>My day plan</h3>'+(a.length?'<div class="list">'+a.map((o,i)=>'<div class="row" style="gap:6px"><b style="background:#7c3aed;color:#fff;border-radius:50%;width:22px;text-align:center">'+(i+1)+'</b><button style="flex:1;text-align:left" onclick="goRetailer(\''+o.k+'\')">'+esc(o.n)+' <span class="hint">'+esc(o.t||'')+'</span></button><button class="btn" onclick="movePlan('+i+',-1)">↑</button><button class="btn" onclick="movePlan('+i+',1)">↓</button><button class="btn" onclick="togglePlan(\''+o.k+'\')">✕</button></div>').join('')+'</div>'+
+    '<div class="row"><button class="btn" onclick="showView(\'vMap\');setTimeout(()=>map.fitBounds(L.latLngBounds(PLAN().map(k=>[byK[k].la,byK[k].ln])),{padding:[50,50],maxZoom:14}),80)">Show on map</button><a class="btn" target="_blank" rel="noopener" href="'+planRoute()+'">Road route in Google Maps</a><button class="btn" onclick="if(confirmClear())setPlan([])">Clear plan</button></div>'+
+    '<div class="hint">On the map the purple dashed line joins your stops in visiting order. It is a straight line, not a road route: use Road route in Google Maps for driving directions.</div>'
+   :'<div class="hint">Open a retailer and tap Add to my day plan (up to 8). Stops are numbered in visiting order and joined on the map.</div>')+'</div>'; }
+function confirmClear(){ return PLAN().length<2||window.confirm('Clear all stops from today\'s plan?'); }
 /* ---------- panel ---------- */
 function panel(h){ $('pbody').innerHTML='<div class="row" style="justify-content:flex-end"><button class="btn closep" onclick="closePanel()">Close</button></div>'+h; $('panel').classList.add('open'); $('panel').scrollTop=0; }
-function closePanel(){ $('panel').classList.remove('open'); CUR=null; }
+function closePanel(){ $('panel').classList.remove('open'); CUR=null; if(HL){ HL.remove(); HL=null; } }
 function pill(k){ return '<span class="pill" style="background:'+COL[k]+'">'+esc(NAME[k])+'</span>'; }
 function canAct(o){ return ME.admin||o.own===ME.rdc; }
 function vstat(v){ if(v._local) return '<span class="vs local">Saved on this phone – sending</span>';
   if(v['Report status']==='notes_outstanding') return '<span class="vs notes">Visit recorded – notes outstanding</span>';
   const s=v['Odoo sync']; if(s==='synced') return '<span class="vs ok">'+(/manually/.test(v['Sync detail']||'')?'Entered in Odoo by Hibba':'Successfully updated in Odoo')+'</span>'; if(s==='failed') return '<span class="vs fail">Synchronisation failed – action required</span>';
   return '<span class="vs await">Report completed · saved – awaiting Odoo synchronisation</span>'; }
-let CLB=null;
-function showCluster(ks,b){ CUR=null; CLB=b; const os=ks.map(k=>byK[k]).filter(Boolean).sort((a,b)=>a.n.localeCompare(b.n));
-  panel('<h2><span>'+nf(os.length)+' retailers here</span></h2><div class="row"><button class="btn" onclick="map.fitBounds(CLB,{padding:[30,30]});closePanel()">Zoom in to these</button></div><div class="list">'+
-    os.slice(0,400).map(o=>'<button onclick="openRetailer(byK[\''+o.k+'\'])"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+esc(o.t||'')+' · '+esc(NAME[o.own]||'')+'</span></button>').join('')+'</div>'+(os.length>400?'<div class="hint">First 400 shown: zoom in to see the rest.</div>':'')); }
+let CLB=null, LIST=null, MK={}, HL=null, plan=null;
+function showCluster(ks,b,same){ CUR=null; CLB=b; LIST={ks:ks,b:b,same:same}; const os=ks.map(k=>byK[k]).filter(Boolean).sort((a,b)=>a.n.localeCompare(b.n));
+  panel('<h2><span>'+nf(os.length)+' retailers here</span></h2>'+(same?'<div class="hint">These retailers share one map position (the same postcode), so the pins are spread out with lines to that point. Pick one below or tap a spread pin.</div>':'')+'<div class="list">'+
+    os.slice(0,400).map(o=>'<button id="li_'+o.k+'" onclick="openRetailer(byK[\''+o.k+'\'],1)"><span class="rd'+(isRet(o)?'':' sd')+'" style="background:'+SCOL[status(o)]+';vertical-align:-2px"></span> <b>'+esc(o.n)+'</b> <span class="hint">'+esc(o.t||'')+' · '+esc(NAME[o.own]||'')+'</span></button>').join('')+'</div>'+(os.length>400?'<div class="hint">First 400 shown: zoom in to see the rest.</div>':'')); }
 function showArea(d){ CUR=null; const t=D.d2t[d]||d, os=D.outlets.filter(o=>o.d===d).sort((a,b)=>(b.f&7)-(a.f&7)||a.n.localeCompare(b.n)), k=bucket(d);
   const nol=os.filter(o=>o.la==null).length;
   panel('<h2><span>'+esc(t)+' · '+esc(d)+'</span>'+pill(k)+'</h2><div class="hint">'+nf(os.length)+' retailers'+(nol?' · '+nol+' without map coordinates (listed here)':'')+'</div><div class="list">'+
@@ -254,14 +278,18 @@ function dispInfo(o){ const rows=(D.displays||[]).filter(x=>o.ids&&o.ids.indexOf
   if(rows.length) return rows.map(x=>'<b>'+esc(x.type)+'</b> · '+esc(x.status)+(x.installed?' · installed '+fd(x.installed):' · not yet installed')+'<br><span class="hint">Purchase target '+nf(x.target)+' m² · qualifying to date '+(x.qual==null?'not yet entered by Finance':nf(x.qual)+' m² ('+Math.round(100*x.qual/x.target)+'%)')+' · next review '+(x.review?fd(x.review):'not scheduled')+'</span>').join('<br>');
   return (o.f&2)?'Display Installed stage in Odoo <span class="na">(type not recorded: small rack or premium stand unconfirmed)</span>':'No display recorded'; }
 let CUR=null;
-function openRetailer(o){ if(!o) return; CUR=o.k; const st=status(o), x=o.x, full=!!x, NA='<span class="na">Not recorded in Odoo</span>';
+function highlight(o,reveal){ if(HL){ HL.remove(); HL=null; } if(o.la==null) return;
+  const put=()=>{ HL=L.circleMarker([o.la,o.ln],{radius:17,color:'#2563eb',weight:4,fill:false,interactive:false}).addTo(map); };
+  const m=MK[o.k]; if(reveal&&m&&cl.hasLayer(m)) cl.zoomToShowLayer(m,put); else put(); }
+function openRetailer(o,fromList){ if(!o) return; CUR=o.k; highlight(o,!!fromList); const back=LIST&&LIST.ks.indexOf(o.k)>=0; const st=status(o), x=o.x, full=!!x, NA='<span class="na">Not recorded in Odoo</span>';
   const pcs=full?x.pc:[], dest=o.la!=null&&o.loc==='P'?o.la+','+o.ln:(pcs[0]||'');
   const vs=visitsOf(o.k).sort((a,b)=>String(b['Visit at']).localeCompare(String(a['Visit at'])));
   const oc=full?(x.oc!=null?x.oc:(x.ords||[]).length):0, m2=full?(x.m2!=null?x.m2:(x.ords||[]).reduce((s,r)=>s+(+r[3]||0),0)):0;
-  let h='<h2><span>'+esc(o.n)+'</span>'+pill(o.own)+'</h2><div><span class="pill" style="background:'+SCOL[st]+';color:'+(st==='grey'||st==='amber'?'#1c1917':'#fff')+'">'+SNAME[st]+'</span>'+((o.f&2)&&st!=='blue'?' <span class="pill" style="background:#dbeafe;color:#1e3a8a">+ display</span>':'')+(o.h?' <span class="pill" style="background:#111">'+(o.h==='HOLD'?'protected, under review':'protected relationship')+'</span>':'')+'</div>'+
+  let h=(back?'<button class="btn" onclick="showCluster(LIST.ks,LIST.b,LIST.same);setTimeout(()=>{const e=$(\'li_'+o.k+'\');if(e){e.style.background=\'#dbeafe\';e.scrollIntoView({block:\'center\'});}},30)">‹ Back to the '+LIST.ks.length+' retailers</button>':'')+'<h2><span>'+esc(o.n)+'</span>'+pill(o.own)+'</h2><div><span class="pill" style="background:'+SCOL[st]+';color:'+(st==='grey'||st==='amber'?'#1c1917':'#fff')+'">'+SNAME[st]+'</span>'+((o.f&2)&&st!=='blue'?' <span class="pill" style="background:#dbeafe;color:#1e3a8a">+ display</span>':'')+(o.h?' <span class="pill" style="background:#111">'+(o.h==='HOLD'?'protected, under review':'protected relationship')+'</span>':'')+'</div>'+
     '<div class="acts">'+(full&&x.tel&&x.tel[0]?'<a href="tel:'+esc(String(x.tel[0]).replace(/[^+\d]/g,''))+'">Call</a>':'<span>Call</span>')+(full&&x.em&&x.em[0]?'<a href="mailto:'+esc(x.em[0])+'">Email</a>':'<span>Email</span>')+(full&&x.web&&x.web[0]?'<a target="_blank" rel="noopener" href="'+esc(/^https?:\/\//.test(x.web[0])?x.web[0]:'https://'+x.web[0])+'">Website</a>':'<span>Website</span>')+(dest?'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'">Directions</a>':'<span>Directions</span>')+'</div>';
   if(canAct(o)) h+='<button class="big" onclick="recordVisit(\''+o.k+'\')">Record visit</button>';
   else h+='<div class="box hint">Allocated to <b>'+esc(NAME[o.own])+'</b>. Do not approach without authorisation.</div>';
+  if(o.la!=null) h+='<button class="btn" style="margin:6px 0" onclick="togglePlan(\''+o.k+'\')">'+(PLAN().indexOf(o.k)>=0?'Remove from my day plan (stop '+(PLAN().indexOf(o.k)+1)+')':'Add to my day plan ('+PLAN().length+'/8)')+'</button>'+(o.loc==='D'?'<div class="hint">Map position is the postcode district centre: the exact address is not on the map.</div>':'');
   const outst=vs.filter(v=>v['Report status']==='notes_outstanding');
   if(outst.length&&canAct(o)) h+=outst.map(v=>'<button class="btn pri" style="width:100%;margin-bottom:6px" onclick="openReport(\''+esc(v['Visit ID'])+'\',\''+esc(v['Client ID'])+'\')">Complete visit report ('+ft(v['Visit at'])+')</button>').join('');
   h+='<dl><dt>Address</dt><dd>'+(full?(x.addr.length?x.addr.map(esc).join('<br>'):'<span class="na">No address in Odoo</span>'):'<span class="hint">Shown to the assigned RDC</span>')+'</dd>'+
@@ -385,7 +413,7 @@ function renderDay(){ const rdc=ME.rdc||($('dayRdc')&&$('dayRdc').value)||'D';
   const failed=LSget('rdcFailed',[]);
   $('day').innerHTML=(ME.admin&&!ME.rdc?'<div class="row"><b>Dashboard for</b><select id="dayRdc" onchange="renderDay()" class="btn">'+['D','S2','SH'].map(k=>'<option value="'+k+'"'+(k===rdc?' selected':'')+'>'+NAME[k]+'</option>').join('')+'</select></div>':'<h2>'+esc(NAME[rdc]||'')+' · my day</h2>')+
    '<div class="kpis"><div><b>'+vt.length+'</b><span>Visits today</span></div><div><b>'+vw.length+'</b><span>Visits this week</span></div><div><b>'+out.length+'</b><span>Reports outstanding</span></div><div><b>'+due.length+'</b><span>Follow-ups today</span></div><div><b>'+over.length+'</b><span>Overdue follow-ups</span></div><div><b>'+cl.length+'</b><span>Requests from Hibba</span></div></div>'+
-   (failed.length?'<div class="box" style="border-color:#fca5a5"><b>Not saved</b>'+failed.map((f,i)=>'<div class="hint">'+esc(f.action)+': '+esc(f.err)+'</div>').join('')+'<button class="btn" onclick="localStorage.removeItem(\'rdcFailed\');queueBar();renderDay()">Dismiss</button></div>':'')+
+   planBox()+(failed.length?'<div class="box" style="border-color:#fca5a5"><b>Not saved</b>'+failed.map((f,i)=>'<div class="hint">'+esc(f.action)+': '+esc(f.err)+'</div>').join('')+'<button class="btn" onclick="localStorage.removeItem(\'rdcFailed\');queueBar();renderDay()">Dismiss</button></div>':'')+
    '<div class="box"><h3>Outstanding visit reports</h3>'+vl(out,v=>'<button onclick="openReport(\''+esc(v['Visit ID'])+'\',\''+esc(v['Client ID'])+'\')"><b>'+esc(v['Retailer'])+'</b> · '+ft(v['Visit at'])+'<br>'+vstat(v)+'</button>')+'</div>'+
    '<div class="box"><h3>Requests from Hibba</h3>'+vl(cl,c=>'<button onclick="visitDlg(\''+esc(c['Visit ID'])+'\')"><b>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</b><br>'+esc(c['Message'])+'</button>')+'</div>'+
    '<div class="box"><h3>Follow-ups</h3><div class="hint">Overdue</div>'+vl(over,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'<div class="hint">Today</div>'+vl(due,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+esc(v['Next action']||'')))+'<div class="hint">Next 14 days</div>'+vl(up,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'</div>'+
@@ -442,7 +470,7 @@ function repOdoo(ks){ const R=D.rep; if(!R) return '';
   return '<h3>Results from Odoo (same dates)</h3><div style="overflow:auto"><table><tr><th></th>'+ks.map(k=>'<th>'+NAME[k]+'</th>').join('')+'<th>Team total</th></tr>'+H.map((h,i)=>'<tr><td>'+h+'</td>'+cs.map(c=>'<td>'+c[i]+'</td>').join('')+'<td><b>'+tot[i]+'</b></td></tr>').join('')+'</table></div>'+
    '<div class="hint">From Odoo only, each order and site counted once, credited to the retailer\'s assigned RDC; the team total also includes unallocated and protected accounts. A rack site is a retailer at the Display Installed stage without a premium stand, dated when it reached that stage. Odoo data as of '+ft(D.asof)+'.</div>'; }
 /* ---------- misc ---------- */
-function showView(v){ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(v==='vMap') setTimeout(()=>map.invalidateSize(),50); }
+function showView(v){ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(v==='vMap') setTimeout(()=>map.invalidateSize(),50); if(v==='vDay'&&ST) renderDay(); }
 function bind(){ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.v)); $('q').oninput=e=>search(e.target.value); $('fbtn').onclick=filters; $('qretry').onclick=flush;
   if(window.innerWidth>820) $('legend').open=true; }
 async function renderUsers(){ let r; try{ r=await call('listUsers'); }catch(e){ return; }
