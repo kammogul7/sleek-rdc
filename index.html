@@ -26,7 +26,10 @@ section{position:absolute;inset:0;display:none}section.on{display:block}
 #panel{overflow:auto;background:#fff;border-left:1px solid var(--line);padding:12px}
 .mapbar{position:absolute;z-index:600;top:10px;left:56px;right:416px;display:flex;gap:6px}
 .mapbar input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.rd.nw{outline:2px dashed #7c3aed;outline-offset:1px}
+.nwban{background:#f3e8ff;border:1px solid #d8b4fe;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
 .mapbar button{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.mapbar .addb{background:#1c1917;color:#fff;border-color:#1c1917;white-space:nowrap}
 #qres{position:absolute;z-index:650;top:52px;left:56px;right:416px;max-height:50vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;display:none}
 #qres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1efec;background:#fff;padding:9px 11px;font:inherit}
 .legend{position:absolute;z-index:600;left:10px;bottom:22px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:11.5px;line-height:1.25;max-width:270px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
@@ -79,7 +82,7 @@ dialog{border:0;border-radius:14px;max-width:min(560px,94vw);width:100%;padding:
   #panel{position:absolute;left:0;right:0;bottom:0;max-height:62vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.12);z-index:700;display:none;padding-top:6px}
   #panel.open{display:block}
   .grab{width:44px;height:5px;border-radius:3px;background:#d6d3d1;margin:0 auto 8px}
-  .mapbar{right:10px;left:52px;top:10px}#qres{right:10px;left:10px;top:56px}
+  .mapbar{right:10px;left:52px;top:10px}.mapbar .hm{display:none}#qres{right:10px;left:10px;top:56px}
   .legend{bottom:12px;max-width:72vw;max-height:46vh;overflow:auto}
   .who{display:none}header b{font-size:14px}.tabs button{padding:6px 8px}
   dl{grid-template-columns:104px minmax(0,1fr)}
@@ -103,7 +106,7 @@ dialog{border:0;border-radius:14px;max-width:min(560px,94vw);width:100%;padding:
 <main>
   <section id="vMap" class="on">
     <div style="position:relative;min-height:0;height:100%"><div id="map"></div>
-      <div class="mapbar"><input id="q" placeholder="Find a retailer, town or postcode district" autocomplete="off"><button id="fbtn">Filters</button></div>
+      <div class="mapbar"><input id="q" placeholder="Find a retailer, town or postcode district" autocomplete="off"><button id="fbtn">Filters</button><button id="addBtn" class="addb" onclick="addRetailerDlg()">+ Add<span class="hm"> retailer</span></button></div>
       <div id="qres"></div>
       <details class="legend" id="legend"><summary>Map key</summary>
         <div class="li"><span class="cls" style="width:18px;height:18px">8</span><span class="cls" style="width:24px;height:24px">40</span><span>Grey circle = group of retailers; number = how many. Tap to open.</span></div>
@@ -124,6 +127,7 @@ dialog{border:0;border-radius:14px;max-width:min(560px,94vw);width:100%;padding:
         <div class="li"><span class="rd" style="background:#9ca3af;position:relative"><i class="mn">!</i></span>Notes missing</div>
         <div class="li"><svg width="16" height="12"><line x1="1" y1="11" x2="15" y2="1" stroke="#1c1917" stroke-width="1.5"/></svg>Shared address</div>
         <div class="li"><svg width="16" height="12"><line x1="1" y1="6" x2="15" y2="6" stroke="#334155" stroke-width="2.5" stroke-dasharray="1 4" stroke-linecap="round"/></svg>Group opened</div>
+        <div class="li"><span class="rd nw" style="background:#9ca3af"></span>New, awaiting Odoo</div>
         </div>
         <div class="lgt">Thin solid lines: pins spread out from one address. Dotted line with rings: the retailers in the group you tapped, at their real addresses (not a road route). Shading: <span style="color:var(--D)">■</span> Danyal <span style="color:var(--S2)">■</span> Surinder <span style="color:var(--SH)">■</span> Sharron</div>
       </details>
@@ -191,7 +195,7 @@ async function start(){
     $('veilMsg').textContent='Loading the territory map…';
     GEO=LSget('rdcGeo1',null); if(!GEO){ GEO=(await call('geo')).geo; LSset('rdcGeo1',GEO); }
     $('veilMsg').textContent='Loading retailers…';
-    D=await call('bootstrap'); ST=D.state; ME=D.me;
+    D=await call('bootstrap'); ME=D.me; setST(D.state,true);
   }catch(e){
     if(e.code==='NO_SESSION'){ showLogin(''); return; }
     else $('veilMsg').innerHTML='Could not load: '+esc(e.message)+'<br><button class="btn" onclick="location.reload()">Try again</button>';
@@ -200,12 +204,12 @@ async function start(){
   $('who').innerHTML=esc((ME.name||ME.email)+(ME.rdc?' · '+NAME[ME.rdc]:'')+(ME.admin?' · admin':''))+' <a href="#" onclick="signOutNow();return false" style="color:inherit">sign out</a>';
   if(ME.admin) $('tabAdmin').hidden=false;
   document.querySelectorAll('.inact').forEach(x=>x.textContent=D.config.INACTIVE_DAYS);
-  D.outlets.forEach(o=>byK[o.k]=o);
+  D.outlets.forEach(o=>byK[o.k]=o); mergeNew();
   initMap(); bind(); renderDay(); if(ME.admin) renderAdmin(); queueBar(); flush();
   $('veil').style.display='none';
   if(location.hash==='#admin'&&ME.admin) showView('vAdmin');   // the daily summary email links straight to the work queue
   setInterval(flush,30000); window.addEventListener('online',flush);
-  setInterval(()=>call('state').then(r=>{ ST=r; refreshAll(); }).catch(()=>{}),120000);
+  setInterval(()=>call('state').then(r=>{ setST(r); refreshAll(); }).catch(()=>{}),120000);
 }
 /* ---------- map ---------- */
 function bucket(d){ const k=D.alloc[d]||'U'; return k==='MAN'?'U':k; }
@@ -262,7 +266,7 @@ function pass(o){ const f=o.f,b=o.b;
   if(F.fu==='due'&&!openFollow(o.k).length) return false; if(F.fu==='over'&&!overdue(o.k)) return false; if(F.fu==='notes'&&!missingNotes(o.k)) return false;
   return true; }
 function icon(o){ const st=status(o), sd=!isRet(o), ring=(o.f&2)&&st!=='blue', od=overdue(o.k), fu=!od&&openFollow(o.k).length>0, mn=missingNotes(o.k);
-  return L.divIcon({className:'rdi',html:'<span class="rd'+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
+  return L.divIcon({className:'rdi',html:'<span class="rd'+(o.nr?' nw':'')+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
 function drawMarkers(){ const keep=GKS; clearGroup(); cl.clearLayers(); const ms=[]; MK={};
   D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false,k:o.k}); m.on('click',e=>{ L.DomEvent.stop(e); openRetailer(o); }); ms.push(m); MK[o.k]=m; });
   cl.addLayers(ms); if(keep) drawGroup(keep.map(k=>byK[k]).filter(o=>o&&o.la!=null&&MK[o.k])); }
@@ -289,6 +293,47 @@ function panel(h){ $('pbody').innerHTML='<div class="row" style="justify-content
 function closePanel(){ $('panel').classList.remove('open'); CUR=null; if(HL){ HL.remove(); HL=null; } clearGroup(); }
 function pill(k){ return '<span class="pill" style="background:'+COL[k]+'">'+esc(NAME[k])+'</span>'; }
 function canAct(o){ return ME.admin||o.own===ME.rdc; }
+/* ---------- new retailers registered on the platform (awaiting Odoo) ----------
+   They show as their own pins until Hibba links them to Odoo lead IDs and the next refresh carries the lead;
+   from then on their visits are shown under the Odoo retailer and the temporary pin goes. */
+function setST(s,first){ ST=s||ST; const al={}; (ST.newRetailers||[]).forEach(r=>{ if(r.alias) al[r.key]=r.alias; });
+  (ST.visits||[]).forEach(v=>{ if(al[v['Retailer key']]){ v['Retailer key']=al[v['Retailer key']]; } });
+  (ST.corrections||[]).forEach(c=>{ if(al[c['Retailer key']]) c['Retailer key']=al[c['Retailer key']]; });
+  if(!first&&D) mergeNew(); }
+const BRB={'Sleek Flooring':'f','Sleek Walls':'w','Sleek Flooring and Sleek Walls':'fw'};
+function mergeNew(){ if(!D) return; D.outlets=D.outlets.filter(o=>!o.nr); Object.keys(byK).forEach(k=>{ if(k.charAt(0)==='N') delete byK[k]; });
+  (ST.newRetailers||[]).filter(r=>!r.alias).forEach(r=>{ const full=ME.admin||r.owner===ME.rdc||r.by===ME.email;
+    const o={k:r.key,la:r.lat,ln:r.lng,d:r.district||'',b:BRB[r.brands]||'f',t:'',f:0,n:r.name,st:'New retailer: awaiting Odoo registration',h:'',loc:r.lat!=null?'P':'T',own:r.owner||'U',pb:0,lv:'',nr:r};
+    if(full) o.x={addr:r.addr?[r.addr]:[],pc:r.pc?[r.pc]:[],tel:r.tel?[r.tel]:[],em:r.em?[r.em]:[],web:r.web?[r.web]:[],cn:r.cn?[r.cn]:[],recs:[],oc:0,m2:0};
+    D.outlets.push(o); byK[o.k]=o; }); }
+const NRST={awaiting:'Awaiting Odoo entry',no_location:'Awaiting Odoo entry: postcode not found, not on the map',clarification:'Hibba has asked for clarification',completed:'Registered in Odoo: joins the Odoo record at the next daily refresh'};
+function nrBlock(o){ const r=o.nr, mine=ME.admin||r.by===ME.email;
+  return '<div class="nwban"><b>New retailer, awaiting Odoo registration.</b> '+esc(NRST[r.status]||'')+'<br>Added '+(r.at?ft(r.at):'')+(r.by?' by '+esc(r.by):'')+'. Allocated by area to <b>'+esc(NAME[r.owner]||'Unallocated')+'</b>.'+
+   (r.clar&&r.status==='clarification'?'<br><b>Hibba asks:</b> '+esc(r.clar)+(mine?' <i>Correct the details below to answer.</i>':''):'')+(r.notes&&o.x?'<br>Notes: '+esc(r.notes):'')+'</div>'+
+   (mine&&o.x&&r.status!=='completed'?nrEdit(r):''); }
+const NRF=[['name','Retailer name *'],['addr','Address'],['pc','Postcode *'],['cn','Contact name'],['tel','Telephone'],['em','Email'],['web','Website']];
+function nrFields(r,P){ r=r||{}; P=P||'nr_'; return NRF.map(([f,l])=>'<label class="f">'+l+'</label><input class="i" id="'+P+f+'" value="'+esc(r[f]||'')+'" autocomplete="off"'+(f==='pc'?' style="text-transform:uppercase"':'')+(f==='tel'?' inputmode="tel"':'')+(f==='em'?' inputmode="email"':'')+'>').join('')+
+  '<label class="f">Brand *</label><select class="i" id="'+P+'brands">'+['','Sleek Flooring','Sleek Walls','Sleek Flooring and Sleek Walls'].map(b=>'<option'+(r.brands===b?' selected':'')+' value="'+b+'">'+(b?(b==='Sleek Flooring and Sleek Walls'?'Both brands':b):'Choose…')+'</option>').join('')+'</select>'+
+  '<label class="f">Initial notes</label><textarea class="i" id="'+P+'notes" rows="3">'+esc(r.notes||'')+'</textarea>'; }
+function nrVals(P){ P=P||'nr_'; const o={}; NRF.forEach(([f])=>o[f]=$(P+f).value.trim()); o.brands=$(P+'brands').value; o.notes=$(P+'notes').value.trim(); return o; }
+function nrEdit(r){ return '<details class="corr" style="margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px"><summary style="font-weight:600;cursor:pointer">Edit this new retailer</summary>'+nrFields(r,'ne_')+
+  '<button class="btn pri" style="margin-top:8px" onclick="saveNr(\''+r.key+'\')">Save details</button></details>'; }
+async function saveNr(key){ const v=nrVals('ne_'); if(!v.name||!v.pc||!v.brands) return toast('Name, postcode and brand are required');
+  try{ const r=await call('updateNewRetailer',{key,fields:v}); setST(r.state); toast('Saved'); refreshAll(); const o=byK[key]; if(o) openRetailer(o); }catch(e){ toast(e.message,5000); } }
+function addRetailerDlg(pre){ $('dlgBody').innerHTML='<h2>Add a new retailer</h2><div class="hint">For retailers not yet on the map. We check the whole database first so nothing is added twice. Name, postcode and brand are required.</div>'+nrFields(pre)+
+  '<div id="nrMsg"></div><div class="row" style="margin-top:10px"><button class="btn" onclick="$(\'dlg\').close()">Cancel</button><button class="btn pri" id="nrGo">Add retailer</button></div>';
+  $('dlg').showModal(); $('nrGo').onclick=()=>sendNr(false); }
+async function sendNr(confirmNew){ const v=nrVals(); if(!v.name||!v.pc||!v.brands) return toast('Name, postcode and brand are required');
+  $('nrGo').disabled=true; $('nrMsg').innerHTML='<div class="hint">Checking for an existing record…</div>';
+  try{ const r=await call('addRetailer',Object.assign({},v,{confirmNew}));
+    if(r.blocked||r.needConfirm){ const m=r.matches||[];
+      $('nrMsg').innerHTML='<div class="box" style="margin-top:8px"><b>'+(r.blocked?'This retailer is already on the platform.':'Possible existing records. Please check:')+'</b>'+m.map(x=>'<div style="margin:6px 0"><b>'+esc(x.n)+'</b> · '+esc(x.pc||x.d||'')+' · '+esc(NAME[x.own]||'Unallocated')+(x.pending?' · new, awaiting Odoo':'')+'<br><span class="hint">'+esc(x.why)+'</span> '+(byK[x.k]?'<button class="btn" onclick="$(\'dlg\').close();openRetailer(byK[\''+x.k+'\'])">Open</button>':'')+'</div>').join('')+
+        (r.blocked?'<div class="hint">Open the existing record. If it belongs to another RDC, ask management before approaching it.</div>':'<button class="btn pri" onclick="sendNr(true)">None of these: add as a new retailer</button>')+'</div>';
+      $('nrGo').disabled=false; return; }
+    setST(r.state); $('dlg').close(); refreshAll();
+    toast(r.placed?'Added and placed on the map. Allocated by area to '+(NAME[r.owner]||'Unallocated'):'Added. The postcode could not be found, so Hibba will check it before it goes on the map',6000);
+    const o=byK[r.key]; if(o&&o.la!=null){ map.setView([o.la,o.ln],16); setTimeout(()=>openRetailer(o),400); }
+  }catch(e){ $('nrGo').disabled=false; $('nrMsg').innerHTML=''; toast(e.net?'No connection: try again when you have signal':e.message,6000); } }
 /* Update retailer details: optional, collapsed. Only fields that differ from Odoo are sent, to Hibba's queue;
    nothing changes in Odoo or on the map until Hibba has entered it in Odoo and the next morning's refresh runs. */
 const CF=[['Address','addr'],['Postcode','pc'],['Contact name','cn'],['Telephone','tel'],['Email','em'],['Website','web']];
@@ -300,7 +345,13 @@ function corrForm(o){ const x=o.x, pend=(ST.corrections||[]).filter(c=>c['Retail
    '<button class="btn pri" style="margin-top:8px" onclick="sendCorr(\''+o.k+'\')">Send changes to Hibba</button></details>'; }
 async function sendCorr(k){ const ch=CF.map(([l],i)=>{ const el=$('cf'+i); return {field:l,old:el.dataset.old,value:el.value.trim()}; }).filter(c=>c.value&&c.value!==c.old);
   if(!ch.length) return toast('Nothing has changed');
-  try{ const r=await call('submitCorrection',{k,changes:ch}); if(r.state) ST=r.state; toast(r.n+' change'+(r.n>1?'s':'')+' sent to Hibba'); refreshAll(); }catch(e){ toast(e.net?'No connection: try again when you have signal':e.message,5000); } }
+  try{ const r=await call('submitCorrection',{k,changes:ch}); if(r.state) setST(r.state); toast(r.n+' change'+(r.n>1?'s':'')+' sent to Hibba'); refreshAll(); }catch(e){ toast(e.net?'No connection: try again when you have signal':e.message,5000); } }
+function nrDayBox(){ const a=(ST.newRetailers||[]).filter(r=>r.by===ME.email&&r.status!=='completed'); if(!a.length) return '';
+  return '<div class="box"><h3>Retailers you added</h3>'+a.map(r=>'<div style="margin:4px 0"><a href="#" onclick="goRetailer(\''+r.key+'\');return false"><b>'+esc(r.name)+'</b></a> · '+esc(NRST[r.status]||'')+(r.status==='clarification'?'<br><b>Hibba asks:</b> '+esc(r.clar||''):'')+'</div>').join('')+'</div>'; }
+async function nrDone(key){ const v=($('ld_'+key)||{}).value||''; if(!/\d/.test(v)) return toast('Enter the Odoo lead ID(s) first');
+  try{ let r=await call('updateNewRetailer',{key,leads:v}); r=await call('updateNewRetailer',{key,complete:true}); setST(r.state); toast('Registered. It joins the Odoo record at the next daily refresh'); refreshAll(); }catch(e){ toast(e.message,5000); } }
+function nrAsk(key){ const r=(ST.newRetailers||[]).find(x=>x.key===key)||{}; $('dlgBody').innerHTML='<h2>Ask about '+esc(r.name||'')+'</h2><textarea class="i" id="nrQ" rows="3" placeholder="What needs checking?"></textarea><div class="row" style="margin-top:8px"><button class="btn" onclick="$(\'dlg\').close()">Cancel</button><button class="btn pri" id="nrQGo">Send to RDC</button></div>';
+  $('dlg').showModal(); $('nrQGo').onclick=async()=>{ const q=$('nrQ').value.trim(); if(!q) return; try{ const x=await call('updateNewRetailer',{key,clarify:q}); setST(x.state); $('dlg').close(); toast('Sent'); refreshAll(); }catch(e){ toast(e.message,5000); } }; }
 function closeCorr(id,st){ act('closeCorrection',{id,status:st},st==='entered'?'Marked as entered in Odoo':'Closed: not needed'); }
 function vstat(v){ if(v._local) return '<span class="vs local">Saved on this phone – sending</span>';
   if(v['Report status']==='notes_outstanding') return '<span class="vs notes">Visit recorded – notes outstanding</span>';
@@ -355,9 +406,9 @@ function openRetailer(o,fromList){ if(!o) return; CUR=o.k; highlight(o,!!fromLis
   if(full) h+='<dt>Orders</dt><dd>'+(oc?nf(oc)+' order'+(oc>1?'s':'')+' · '+nf2(m2)+' m² flooring/panels':'No confirmed orders')+'</dd><dt>Last order</dt><dd>'+(o.lo?fd(o.lo):'—')+'</dd>'+(x.fu?'<dt>Odoo follow-up</dt><dd>'+fd(x.fu)+(x.fs?' · '+esc(x.fs):'')+'</dd>':'');
   const fu=vs.filter(v=>v['Follow-up date']&&v['Report status']==='completed')[0];
   h+='<dt>Next follow-up</dt><dd>'+(fu?fd(fu['Follow-up date'])+' · '+esc(fu['Next action']||''):'None set')+'</dd>'+
-   '<dt>Last visit</dt><dd>'+lastVisit(o,vs)+'</dd></dl>'+(full&&canAct(o)?corrForm(o):'')+(full?'<div id="pdx" class="hint">Loading Odoo history…</div>':'')+'<div class="hint">Odoo data as of '+ft(D.asof)+' (daily refresh).</div>';
+   '<dt>Last visit</dt><dd>'+lastVisit(o,vs)+'</dd></dl>'+(o.nr?nrBlock(o):(full&&canAct(o)?corrForm(o):''))+(full&&!o.nr?'<div id="pdx" class="hint">Loading Odoo history…</div>':'')+'<div class="hint">Odoo data as of '+ft(D.asof)+' (daily refresh).</div>';
   h+='<h3>Visits on this platform</h3>'+(vs.length?'<div class="list">'+vs.map(v=>'<div><b>'+ft(v['Visit at'])+'</b> · '+esc(NAME[v['RDC']]||'')+(v['Visit type']?' · '+esc(v['Visit type']):'')+'<br>'+vstat(v)+(v['Outcome']?'<br>'+esc(v['Outcome']):'')+(v['Notes']?'<br><span class="hint">'+esc(String(v['Notes']).slice(0,240))+'</span>':'')+(v['Admin supplement']?'<br><span class="hint"><i>Admin: '+esc(v['Admin supplement'])+'</i></span>':'')+(v['Visit ID']?'<br><button class="btn" style="margin-top:4px" onclick="visitDlg(\''+esc(v['Visit ID'])+'\')">Details</button>':'')+'</div>').join('')+'</div>':'<div class="hint">No visits recorded here yet.</div>');
-  panel(h); if(full) loadDetail(o); }
+  panel(h); if(full&&!o.nr) loadDetail(o); }
 function lastVisit(o,vs){ const p=vs.length?String(vs[0]['Visit at']).slice(0,10):''; const d=[o.lv||'',p].sort().pop();
   return d?fd(d)+(d===p?' (this platform)':' (Odoo)'):'<span class="na">No visit recorded in Odoo or on this platform</span>'; }
 const DXC={};
@@ -381,7 +432,7 @@ function queue(action,payload){ const q=LSget('rdcQueue',[]); q.push({qid:uuid()
 let flushing=false;
 async function flush(){ if(flushing) return; flushing=true; let q=LSget('rdcQueue',[]);
   try{ while(q.length){ const it=q[0];
-      try{ const r=await call(it.action,it.payload); if(r.state){ ST=r.state; } q.shift(); LSset('rdcQueue',q);
+      try{ const r=await call(it.action,it.payload); if(r.state){ setST(r.state); } q.shift(); LSset('rdcQueue',q);
         if(it.action==='recordVisit') toast(r.duplicate?'Already recorded':'Visit recorded – notes outstanding'); if(it.action==='saveReport') toast('Report saved – awaiting Odoo synchronisation');
       }catch(e){ if(e.net){ it.tries++; LSset('rdcQueue',q); break; } it.err=e.message; q.shift(); LSset('rdcQueue',q); LSset('rdcFailed',LSget('rdcFailed',[]).concat([it])); toast('Not saved: '+e.message,6000); }
       q=LSget('rdcQueue',[]); } }
@@ -427,7 +478,7 @@ function visitDlg(id){ const v=ST.visits.find(x=>x['Visit ID']===id); if(!v) ret
   if(ME.admin) h+='<h3>Admin</h3><textarea class="i" id="admTxt" placeholder="Clarification request, or supplementary information"></textarea><div class="row" style="margin-top:6px"><button class="btn" onclick="reqClar(\''+esc(id)+'\')">Request clarification from RDC</button><button class="btn" onclick="supp(\''+esc(id)+'\')">Add supplement (original kept)</button>'+(v['Odoo sync']==='failed'?'<button class="btn" onclick="act(\'retrySync\',{id:\''+esc(id)+'\'})">Retry Odoo update</button>':'')+(v['Report status']==='completed'&&v['Odoo sync']!=='synced'?'<button class="btn" onclick="act(\'markTransferred\',{id:\''+esc(id)+'\'})">Mark as entered in Odoo</button>':'')+'</div>';
   h+='<div class="row" style="margin-top:12px"><button class="btn" onclick="$(\'dlg\').close()">Close</button>'+(o.k?'<button class="btn" onclick="$(\'dlg\').close();goRetailer(\''+o.k+'\')">Open retailer</button>':'')+'</div>';
   $('dlgBody').innerHTML=h; if(!$('dlg').open) $('dlg').showModal(); }
-async function act(a,p,msg){ try{ const r=await call(a,p); if(r.state) ST=r.state; toast(msg||'Saved'); refreshAll(); if($('dlg').open&&p.id) visitDlg(p.id); }catch(e){ toast(e.message,5000); } }
+async function act(a,p,msg){ try{ const r=await call(a,p); if(r.state) setST(r.state); toast(msg||'Saved'); refreshAll(); if($('dlg').open&&p.id) visitDlg(p.id); }catch(e){ toast(e.message,5000); } }
 function reqClar(id){ const t=$('admTxt').value.trim(); if(!t) return toast('Write the request first'); act('requestClarification',{id,message:t},'Clarification requested'); }
 function supp(id){ const t=$('admTxt').value.trim(); if(!t) return toast('Write the supplement first'); act('adminSupplement',{id,text:t},'Supplement added'); }
 function respond(cid){ const t=$('resp_'+cid).value.trim(); if(!t) return; act('respondClarification',{cid,response:t},'Reply sent'); }
@@ -466,7 +517,7 @@ function renderDay(){ const rdc=ME.rdc||($('dayRdc')&&$('dayRdc').value)||'D';
   const failed=LSget('rdcFailed',[]);
   $('day').innerHTML=(ME.admin&&!ME.rdc?'<div class="row"><b>Dashboard for</b><select id="dayRdc" onchange="renderDay()" class="btn">'+['D','S2','SH'].map(k=>'<option value="'+k+'"'+(k===rdc?' selected':'')+'>'+NAME[k]+'</option>').join('')+'</select></div>':'<h2>'+esc(NAME[rdc]||'')+' · my day</h2>')+
    '<div class="kpis"><div><b>'+vt.length+'</b><span>Visits today</span></div><div><b>'+vw.length+'</b><span>Visits this week</span></div><div><b>'+out.length+'</b><span>Reports outstanding</span></div><div><b>'+due.length+'</b><span>Follow-ups today</span></div><div><b>'+over.length+'</b><span>Overdue follow-ups</span></div><div><b>'+cl.length+'</b><span>Requests from Hibba</span></div></div>'+
-   planBox()+(failed.length?'<div class="box" style="border-color:#fca5a5"><b>Not saved</b>'+failed.map((f,i)=>'<div class="hint">'+esc(f.action)+': '+esc(f.err)+'</div>').join('')+'<button class="btn" onclick="localStorage.removeItem(\'rdcFailed\');queueBar();renderDay()">Dismiss</button></div>':'')+
+   nrDayBox()+planBox()+(failed.length?'<div class="box" style="border-color:#fca5a5"><b>Not saved</b>'+failed.map((f,i)=>'<div class="hint">'+esc(f.action)+': '+esc(f.err)+'</div>').join('')+'<button class="btn" onclick="localStorage.removeItem(\'rdcFailed\');queueBar();renderDay()">Dismiss</button></div>':'')+
    '<div class="box"><h3>Outstanding visit reports</h3>'+vl(out,v=>'<button onclick="openReport(\''+esc(v['Visit ID'])+'\',\''+esc(v['Client ID'])+'\')"><b>'+esc(v['Retailer'])+'</b> · '+ft(v['Visit at'])+'<br>'+vstat(v)+'</button>')+'</div>'+
    '<div class="box"><h3>Requests from Hibba</h3>'+vl(cl,c=>'<button onclick="visitDlg(\''+esc(c['Visit ID'])+'\')"><b>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</b><br>'+esc(c['Message'])+'</button>')+'</div>'+
    '<div class="box"><h3>Follow-ups</h3><div class="hint">Overdue</div>'+vl(over,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'<div class="hint">Today</div>'+vl(due,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+esc(v['Next action']||'')))+'<div class="hint">Next 14 days</div>'+vl(up,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'</div>'+
@@ -489,12 +540,14 @@ function renderAdmin(){ const inR=v=>{const d=String(v['Visit at']).slice(0,10);
   const ks=['D','S2','SH'];
   const outc={}; vs.forEach(v=>{ if(v['Outcome']) outc[v['Outcome']]=(outc[v['Outcome']]||0)+1; });
   const miss=ST.visits.filter(v=>v['Report status']==='notes_outstanding'), fail=ST.visits.filter(v=>v['Odoo sync']==='failed');
+  const nra=(ST.newRetailers||[]).filter(r=>r.status!=='completed').sort((a,b)=>String(a.at).localeCompare(String(b.at)));
   const clo=ST.clarifications.filter(c=>c['Status']!=='resolved'), clv=new Set(clo.map(c=>c['Visit ID'])), awt=ST.visits.filter(v=>v['Report status']==='completed'&&v['Odoo sync']==='awaiting'&&!clv.has(v['Visit ID'])).sort((a,b)=>String(a['Visit at']).localeCompare(String(b['Visit at']))), od=ST.visits.filter(v=>v['Report status']==='completed'&&v['Follow-up date']&&String(v['Follow-up date']).slice(0,10)<t&&!laterVisit(v));
   const hrs=v=>Math.round((now-new Date(v['Recorded at']).getTime())/36e5);
   const vrow=v=>'<tr onclick="visitDlg(\''+esc(v['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+ft(v['Visit at'])+'</td><td>'+vstat(v)+'</td></tr>';
   $('admin').innerHTML='<h2>Hibba · administration</h2>'+
-   '<div class="box"><h3>Work queue (all dates: items stay here until done)</h3><div class="kpis"><div><b>'+awt.length+'</b><span>Awaiting Odoo entry</span></div><div><b>'+(ST.corrections||[]).filter(c=>c['Status']==='open').length+'</b><span>Detail corrections</span></div><div><b>'+miss.length+'</b><span>Visits without notes</span></div><div><b>'+clo.length+'</b><span>Open clarification requests</span></div><div><b>'+fail.length+'</b><span>Failed Odoo updates</span></div><div><b>'+od.length+'</b><span>Overdue follow-ups</span></div></div>'+
+   '<div class="box"><h3>Work queue (all dates: items stay here until done)</h3><div class="kpis"><div><b>'+nra.length+'</b><span>New retailers to register</span></div><div><b>'+awt.length+'</b><span>Awaiting Odoo entry</span></div><div><b>'+(ST.corrections||[]).filter(c=>c['Status']==='open').length+'</b><span>Detail corrections</span></div><div><b>'+miss.length+'</b><span>Visits without notes</span></div><div><b>'+clo.length+'</b><span>Open clarification requests</span></div><div><b>'+fail.length+'</b><span>Failed Odoo updates</span></div><div><b>'+od.length+'</b><span>Overdue follow-ups</span></div></div>'+
    '<table><tr><th>Retailer</th><th>RDC</th><th>Visit</th><th>Missing</th><th>Outstanding</th><th>Status</th></tr>'+miss.map(v=>'<tr onclick="visitDlg(\''+esc(v['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc(v['Retailer'])+'</td><td>'+esc(NAME[v['RDC']]||'')+'</td><td>'+ft(v['Visit at'])+'</td><td>Outcome, notes</td><td>'+hrs(v)+' h</td><td>'+vstat(v)+'</td></tr>').join('')+fail.map(v=>vrow(v).replace('</tr>','')+'</tr>').join('')+'</table>'+
+   (nra.length?'<h3>New retailers awaiting Odoo entry</h3><div class="hint">Create each one in Odoo by hand, enter the new lead ID(s) and press Registered. Visits recorded meanwhile move to the Odoo record at the next daily refresh.</div><div style="overflow:auto"><table><tr><th>Retailer</th><th>Details</th><th>Added by</th><th>Area RDC</th><th>Status</th><th>Odoo lead ID(s)</th><th></th></tr>'+nra.map(r=>'<tr><td><a href="#" onclick="goRetailer(\''+r.key+'\');return false"><b>'+esc(r.name)+'</b></a><br><span class="hint">'+esc(r.brands||'')+'</span></td><td>'+[r.addr,r.pc,r.cn,r.tel,r.em,r.web].filter(Boolean).map(esc).join('<br>')+(r.notes?'<br><i>'+esc(r.notes)+'</i>':'')+'</td><td>'+esc(NAME[r.byRdc]||r.by||'')+'<br>'+ft(r.at)+'</td><td>'+esc(NAME[r.owner]||'Unallocated')+'</td><td>'+esc(NRST[r.status]||r.status)+(r.clar?'<br><span class="hint">Asked: '+esc(r.clar)+'</span>':'')+'</td><td><input class="i" style="width:110px" id="ld_'+r.key+'" value="'+esc(r.leads||'')+'" placeholder="e.g. 31502"></td><td><button class="btn pri" onclick="nrDone(\''+r.key+'\')">Registered</button> <button class="btn" onclick="nrAsk(\''+r.key+'\')">Ask RDC</button></td></tr>').join('')+'</table></div>':'')+
    ((ST.corrections||[]).some(c=>c['Status']==='open')?'<h3>Retailer detail corrections to enter in Odoo</h3><div style="overflow:auto"><table><tr><th>Retailer</th><th>RDC</th><th>Sent</th><th>Field</th><th>In Odoo now</th><th>Change to</th><th></th></tr>'+(ST.corrections||[]).filter(c=>c['Status']==='open').map(c=>'<tr><td><a href="#" onclick="goRetailer(\''+esc(c['Retailer key'])+'\');return false">'+esc(c['Retailer'])+'</a></td><td>'+esc(NAME[c['RDC']]||'Unallocated')+'</td><td>'+ft(c['Submitted at'])+'</td><td>'+esc(c['Field'])+'</td><td>'+esc(c['Current value']||'—')+'</td><td><b>'+esc(c['New value'])+'</b></td><td><button class="btn" onclick="closeCorr(\''+esc(c['Correction ID'])+'\',\'entered\')">Entered in Odoo</button> <button class="btn" onclick="closeCorr(\''+esc(c['Correction ID'])+'\',\'not_needed\')">Not needed</button></td></tr>').join('')+'</table></div>':'')+
    (awt.length?'<h3>Awaiting Odoo entry</h3><table>'+awt.map(vrow).join('')+'</table>':'')+
    (clo.length?'<h3>Requiring clarification</h3><table>'+clo.map(c=>'<tr onclick="visitDlg(\''+esc(c['Visit ID'])+'\')" style="cursor:pointer"><td>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</td><td>'+esc(c['Status'])+'</td><td>'+esc(c['Message'])+'</td><td>'+esc(c['Response']||'')+'</td></tr>').join('')+'</table>':'')+
