@@ -47,7 +47,7 @@ section{position:absolute;inset:0;display:none}section.on{display:block}
 .rd.od::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#dc2626;border:1px solid #fff;margin:-5px 0 0 8px}
 .mn{position:absolute;left:-9px;top:-9px;width:12px;height:12px;border-radius:3px;background:#111;color:#fff;font:700 9px/12px sans-serif;text-align:center;font-style:normal}
 .rd.fu::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#7c3aed;border:1px solid #fff;margin:-5px 0 0 8px}
-.leaflet-div-icon.rdi{background:none;border:0}
+.leaflet-div-icon.rdi{background:none;border:0;display:flex;align-items:center;justify-content:center}
 .box{border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:10px;background:#fff}
 h2{font-size:16px;margin:0 0 6px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}h3{font-size:14px;margin:10px 0 6px}
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}
@@ -266,7 +266,9 @@ function pass(o){ const f=o.f,b=o.b;
   if(F.fu==='due'&&!openFollow(o.k).length) return false; if(F.fu==='over'&&!overdue(o.k)) return false; if(F.fu==='notes'&&!missingNotes(o.k)) return false;
   return true; }
 function icon(o){ const st=status(o), sd=!isRet(o), ring=(o.f&2)&&st!=='blue', od=overdue(o.k), fu=!od&&openFollow(o.k).length>0, mn=missingNotes(o.k);
-  return L.divIcon({className:'rdi',html:'<span class="rd'+(o.nr?' nw':'')+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:sd?[10,10]:[14,14],iconAnchor:sd?[5,5]:[7,7]}); }
+  return L.divIcon({className:'rdi',html:'<span class="rd'+(o.nr?' nw':'')+(sd?' sd':'')+(ring?' ring':'')+(fu?' fu':'')+(od?' od':'')+'" style="position:relative;background:'+SCOL[st]+'">'+(mn?'<i class="mn">!</i>':'')+'</span>',iconSize:[HIT,HIT],iconAnchor:[HIT/2,HIT/2]}); }
+// Invisible tap area around each pin (the dot itself is unchanged): larger on touch screens.
+const HIT=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)?26:22;
 function drawMarkers(){ const keep=GKS; clearGroup(); cl.clearLayers(); const ms=[]; MK={};
   D.outlets.forEach(o=>{ if(o.la==null||!pass(o)) return; const m=L.marker([o.la,o.ln],{icon:icon(o),title:o.n,keyboard:false,k:o.k}); m.on('click',e=>{ L.DomEvent.stop(e); openRetailer(o); }); ms.push(m); MK[o.k]=m; });
   cl.addLayers(ms); if(keep) drawGroup(keep.map(k=>byK[k]).filter(o=>o&&o.la!=null&&MK[o.k])); }
