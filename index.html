@@ -243,7 +243,7 @@ function initMap(){
     if(ka!==kb&&(ka!=='U'||kb!=='U')&&kb!=='X') L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#111',weight:2.4,opacity:.75}).addTo(lines);
     else if(b) L.polyline(pts,{renderer:cv,pane:'terr',interactive:false,color:'#44403c',weight:.7,opacity:.45}).addTo(dl); });
   map.on('zoomend',()=>{ if(map.getZoom()>=10) dl.addTo(map); else dl.remove(); });
-  cl=L.markerClusterGroup({maxClusterRadius:z=>z>=16?18:(z>=13?32:48),spiderfyOnMaxZoom:true,zoomToBoundsOnClick:false,showCoverageOnHover:false,chunkedLoading:true,
+  cl=L.markerClusterGroup({maxClusterRadius:z=>z>=16?18:(z>=13?32:48),spiderfyOnMaxZoom:true,zoomToBoundsOnClick:false,showCoverageOnHover:false,chunkedLoading:false,
     spiderfyDistanceMultiplier:1.6,spiderLegPolylineOptions:{weight:1.5,color:'#1c1917',opacity:.7},
     // one neutral colour for every group; only the size (and the number) shows how many retailers it holds
     iconCreateFunction:c=>{ const n=c.getChildCount(), z=n<10?30:n<50?36:n<200?44:52;
