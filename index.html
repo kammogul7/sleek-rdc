@@ -193,28 +193,49 @@ async function call(a,p,again){ if(!TOK) throw Object.assign(new Error('NO_SESSI
   return j; }
 // The sign-in has ended while the page was open: say so plainly instead of failing quietly. Unsent visits and the journey stay on this device.
 function expired(){ if($('login')&&!$('login').hidden) return; showLogin('Your sign-in has expired. Please sign in again. Your journey and any unsent visit reports are kept on this device.'); }
-function showLogin(msg){ try{ localStorage.removeItem('rdcTok'); }catch(e){} TOK=null; $('veil').style.display='flex'; $('veilMsg').textContent='Sign in'; $('login').hidden=false; $('lMsg').textContent=msg||''; }
+function showLogin(msg){ try{ localStorage.removeItem('rdcTok'); }catch(e){} idbClear(); TOK=null; $('veil').style.display='flex'; $('veilMsg').textContent='Sign in'; $('login').hidden=false; $('lMsg').textContent=msg||''; }
 function bindLogin(){
   $('login').addEventListener('submit',async ev=>{ ev.preventDefault(); $('lGo').disabled=true; $('lMsg').textContent='Signing in…';
     try{ const r=await post({fn:'login',username:$('lUser').value.trim(),password:$('lPass').value});
-      if(r.token){ TOK=r.token; try{ localStorage.setItem('rdcTok',TOK); }catch(e){} location.reload(); return; }
+      if(r.token){ TOK=r.token; try{ localStorage.setItem('rdcTok',TOK); }catch(e){} await idbClear(); location.reload(); return; }
       $('lMsg').textContent=r.error||'Sign-in failed'; }
     catch(e){ $('lMsg').textContent=e.message; }
     $('lGo').disabled=false; });
 }
-function signOutNow(){ const t=TOK; try{ localStorage.removeItem('rdcTok'); }catch(e){} (t?post({fn:'signOut',token:t}):Promise.resolve()).catch(()=>{}).then(()=>location.reload()); }
+function signOutNow(){ const t=TOK; try{ localStorage.removeItem('rdcTok'); }catch(e){} idbClear(); (t?post({fn:'signOut',token:t}):Promise.resolve()).catch(()=>{}).then(()=>location.reload()); }
 function toast(t,ms){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',ms||3200); }
 function LSget(k,d){ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } } function LSset(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function uuid(){ return (crypto.randomUUID?crypto.randomUUID():'q'+Date.now()+Math.random().toString(16).slice(2)); }
 
 /* ---------- start ---------- */
+/* ---------- the day's data kept on this device (29 Dec 2026) ----------
+   Opening the platform used to wait for two server calls (about 10-15 s on a phone). The day's retailer data is now
+   kept in this browser's storage once a day and shown at once; the records are then refreshed in the background, and
+   the full data is downloaded again only when the morning refresh has produced a new file. Cleared on sign-in and
+   sign-out, so it always belongs to the person signed in on this device. */
+function idb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('rdc',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); }); }
+async function idbGet(k){ try{ const db=await idb(); return await new Promise(ok=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>ok(q.result||null); q.onerror=()=>ok(null); }); }catch(e){ return null; } }
+async function idbSet(k,v){ try{ const db=await idb(); await new Promise(ok=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=ok; t.onerror=ok; t.onabort=ok; }); }catch(e){} }
+async function idbClear(){ try{ const db=await idb(); await new Promise(ok=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').clear(); t.oncomplete=ok; t.onerror=ok; }); }catch(e){} }
+function saveBoot(){ if(D&&D.ver) idbSet('boot',{at:Date.now(),D:D}); }
+function bgRefresh(){ call('bootstrap',{have:D.ver}).then(r=>{
+    if(r.same){ ME=r.me; D.me=r.me; D.config=r.config||D.config; if(r.users&&ME.admin) D.users=r.users; D.state=r.state; setST(r.state); refreshAll(); saveBoot(); }
+    else if(r.outlets){ D=r; saveBoot(); toast('This morning\'s retailer data has arrived: updating the map…'); setTimeout(()=>location.reload(),1200); }
+  }).catch(e=>{ if(e&&e.code!=='NO_SESSION') toast('Showing the data kept on this phone; the latest records will load when the connection returns.',5000); }); }
 async function start(){
+  let fast=false;
   try{
+    const kept=await idbGet('boot');
+    GEO=LSget('rdcGeo1',null);
+    if(kept&&kept.D&&kept.D.ver&&kept.D.outlets&&GEO&&Date.now()-kept.at<36*36e5){
+      D=kept.D; ME=D.me; setST(D.state,true); JR=null; setTimeout(loadJourney,1500); fast=true;
+    } else {
     const w=await call('whoami'); ME=w.me;
     $('veilMsg').textContent='Loading the territory map…';
     GEO=LSget('rdcGeo1',null); if(!GEO){ GEO=(await call('geo')).geo; LSset('rdcGeo1',GEO); }
     $('veilMsg').textContent='Loading retailers…';
-    D=await call('bootstrap'); ME=D.me; setST(D.state,true); JR=null; setTimeout(loadJourney,1500);
+    D=await call('bootstrap',{have:''}); ME=D.me; setST(D.state,true); JR=null; setTimeout(loadJourney,1500); saveBoot();
+    }
   }catch(e){
     if(e.code==='NO_SESSION'){ showLogin(''); return; }
     else $('veilMsg').innerHTML='Could not load: '+esc(e.message)+'<br><button class="btn" onclick="location.reload()">Try again</button>';
@@ -229,6 +250,7 @@ async function start(){
   if(location.hash==='#admin'&&ME.admin) showView('vAdmin');   // the daily summary email links straight to the work queue
   setInterval(flush,30000); window.addEventListener('online',flush);
   setInterval(()=>call('state').then(r=>{ setST(r); refreshAll(); }).catch(()=>{}),120000);
+  if(fast) setTimeout(bgRefresh,50);
 }
 /* ---------- map ---------- */
 function bucket(d){ const k=D.alloc[d]||'U'; return k==='MAN'?'U':k; }
@@ -594,6 +616,7 @@ function lastVisit(o,vs){ const p=vs.length?String(vs[0]['Visit at']).slice(0,10
   return d?fd(d)+' · '+ago(d)+(d===p?' (this platform)':' (Odoo)'):'<span class="na">No visit recorded in Odoo or on this platform</span>'; }
 const DXC={};
 async function loadDetail(o){ const k=o.k; let r=DXC[k];
+  if(!r&&D&&D.dx&&o.x) r=DXC[k]={k,dx:D.dx[k]||{},has:true,asof:D.asof};   // own retailer: no request needed
   if(!r){ try{ r=await call('detail',{k}); DXC[k]=r; }catch(e){ const el=$('pdx'); if(el&&CUR===k) el.textContent=e.net?'Odoo history needs a connection.':e.message; return; } }
   const el=$('pdx'); if(!el||CUR!==k) return; el.className=''; el.innerHTML=dxHtml(o,r); }
 function dxHtml(o,r){ const x=r.dx||{}, NA='<span class="na">None recorded in Odoo</span>', t=today();
