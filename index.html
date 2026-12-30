@@ -820,7 +820,7 @@ const ORX={
       if(q){ if(last&&!last.q) last.q=q; else if(q.unit||rg) pend.q=q; } });
     if((pend.q||pend.range)&&!items.length) items.push({colour:'',acc:'',range:pend.range||'',q:pend.q||null});
     else if(pend.q&&pend.range) items.push({colour:'',acc:'',range:pend.range,q:pend.q});
-    const rs=[...new Set(items.filter(i=>!i.acc).map(i=>i.range).filter(Boolean))]; if(rs.length===1) items.forEach(i=>{ if(!i.acc&&!i.range) i.range=rs[0]; });
+    const rs=[...new Set(items.filter(i=>!i.acc).map(i=>i.range).filter(Boolean))]; if(rs.length===1) items.forEach(i=>{ if(!i.acc&&!i.range&&(!i.colour||main.some(c=>c[1]===i.colour&&c[2].indexOf(rs[0])===0))) i.range=rs[0]; });   // a type named once covers the other lines, but never a colour that is not made in it (flooring beside wall panels)
     return {date:dt.v||'',vague:dt.vague||'',lines:items.map(i=>{ let m;
       if(i.acc) m=cat.filter(c=>c[0].indexOf(i.acc)===0&&(!i.colour||c[1].toLowerCase().includes(i.colour.toLowerCase()))&&(!i.black||/Black/.test(c[1]))&&(!i.silver||/Silver/.test(c[1])));
       else m=main.filter(c=>(!i.colour||c[1]===i.colour)&&(!i.range||c[2].indexOf(i.range)===0));
