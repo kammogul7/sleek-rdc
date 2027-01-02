@@ -716,6 +716,14 @@ function filters(){ const sel=(id,label,opts)=>'<label class="hint">'+label+'<se
   $('fList').onclick=()=>{ $('fGo').onclick(); dmList(); };
   $('fClr').onclick=()=>{ F={own:'ALL',ter:'ALL',br:'all',vi:'all',di:'all',bu:'all',fu:'all',dt:'all',dl:'all',dr:'all'}; $('dlg').close(); drawMarkers(); $('fbtn').textContent='Filters'; }; }
 /* ---------- my day ---------- */
+/* Monthly sales target (Kam, 2 Jan 2027). D.month = {rdc:{month:[target m2, sold m2]}}; the data service sends an RDC their own only.
+ * Progress against the month. There is no weekly sales target. */
+function mBox(rdc){ const M=D.month||{}, m=today().slice(0,7), q=(M[rdc]||{})[m]; if(!q||!q[0]) return '';
+  const n=x=>(Math.round(x*10)/10).toLocaleString('en-GB'), nm=new Date(m+'-15T12:00:00Z').toLocaleDateString('en-GB',{month:'long'});
+  const all=ME.admin?['D','S2','SH'].filter(k=>(M[k]||{})[m]).map(k=>[NAME[k],M[k][m]]):[], sum=i=>all.reduce((a,x)=>a+x[1][i],0);
+  return '<div class="box" id="mBox"><h3>'+nm+' sales target</h3><div class="vt3"><div><b>'+n(q[0])+' m²</b><span>Target</span></div><div><b>'+n(q[1])+' m²</b><span>Sold so far</span></div><div><b>'+n(Math.max(0,q[0]-q[1]))+' m²</b><span>Still to sell</span></div></div>'+
+   '<div class="hint">Flooring and wall panels ordered by '+(ME.admin?'this RDC’s':'your')+' retailers, from Odoo at '+ft(D.asof)+'.</div>'+
+   (all.length>1?'<div class="hint">All RDCs: '+all.map(x=>esc(x[0])+' '+n(x[1][1])+' of '+n(x[1][0])).join(' · ')+' · Total '+n(sum(1))+' of '+n(sum(0))+' m²</div>':'')+'</div>'; }
 function renderDay(){ maTab(); const rdc=ME.rdc||($('dayRdc')&&$('dayRdc').value)||'D';
   const vs=ST.visits.filter(v=>v['RDC']===rdc), t=today(), wk=addDays(-((new Date().getDay()+6)%7));
   const vt=vIn(t,t,rdc), vw=vIn(wk,vAdd(wk,6),rdc);
@@ -730,7 +738,7 @@ function renderDay(){ maTab(); const rdc=ME.rdc||($('dayRdc')&&$('dayRdc').value
   const failed=LSget('rdcFailed',[]);
   $('day').innerHTML=(ME.admin&&!ME.rdc?'<div class="row"><b>Dashboard for</b><select id="dayRdc" onchange="renderDay()" class="btn">'+(maOn()?['D','S2','SH','ALL']:['D','S2','SH']).map(k=>'<option value="'+k+'"'+(k===rdc?' selected':'')+'>'+(NAME[k]||'All RDCs (actions)')+'</option>').join('')+'</select></div>':'<h2>'+esc(NAME[rdc]||'')+' · my day</h2>')+
    '<div class="kpis"><div><b>'+vt.length+'</b><span>Visits today</span></div><div><b>'+vw.length+'</b><span>Visits this week</span></div><div><b>'+out.length+'</b><span>Reports outstanding</span></div><div><b>'+due.length+'</b><span>Follow-ups today</span></div><div><b>'+over.length+'</b><span>Overdue follow-ups</span></div><div><b>'+cl.length+'</b><span>Requests from Hibba</span></div></div>'+
-   odBox(rdc)+vDayBox(rdc)+nrDayBox()+planBox()+(failed.length?'<div class="box" style="border-color:#fca5a5"><b>Not saved</b>'+failed.map((f,i)=>'<div class="hint">'+esc(f.action)+': '+esc(f.err)+'</div>').join('')+'<button class="btn" onclick="localStorage.removeItem(\'rdcFailed\');queueBar();renderDay()">Dismiss</button></div>':'')+
+   odBox(rdc)+mBox(rdc)+vDayBox(rdc)+nrDayBox()+planBox()+(failed.length?'<div class="box" style="border-color:#fca5a5"><b>Not saved</b>'+failed.map((f,i)=>'<div class="hint">'+esc(f.action)+': '+esc(f.err)+'</div>').join('')+'<button class="btn" onclick="localStorage.removeItem(\'rdcFailed\');queueBar();renderDay()">Dismiss</button></div>':'')+
    '<div class="box"><h3>Outstanding visit reports</h3>'+vl(out,v=>'<button onclick="openReport(\''+esc(v['Visit ID'])+'\',\''+esc(v['Client ID'])+'\')"><b>'+esc(v['Retailer'])+'</b> · '+ft(v['Visit at'])+'<br>'+vstat(v)+'</button>')+'</div>'+
    '<div class="box"><h3>Requests from Hibba</h3>'+vl(cl,c=>'<button onclick="visitDlg(\''+esc(c['Visit ID'])+'\')"><b>'+esc((ST.visits.find(v=>v['Visit ID']===c['Visit ID'])||{})['Retailer']||'')+'</b><br>'+esc(c['Message'])+'</button>')+'</div>'+
    (maOn()?maBox(rdc):'<div class="box"><h3>Follow-ups</h3><div class="hint">Overdue</div>'+vl(over,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'<div class="hint">Today</div>'+vl(due,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+esc(v['Next action']||'')))+'<div class="hint">Next 14 days</div>'+vl(up,v=>link(v['Retailer key'],'<b>'+esc(v['Retailer'])+'</b> · '+fd(v['Follow-up date'])+' · '+esc(v['Next action']||'')))+'</div>')+
